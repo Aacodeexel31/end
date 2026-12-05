@@ -1,0 +1,565 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jelly Rider — Заезд</title><style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#75c9e8;font-family:Arial,sans-serif;color:white}canvas{display:block;width:100vw;height:100dvh}body{cursor:none}body.show{cursor:default}#controls{position:fixed;right:22px;top:22px;max-width:calc(100vw - 44px);background:#102b38dc;border:1px solid #ffffff30;border-radius:15px;box-shadow:0 12px 50px #102b3820;padding:17px 19px;opacity:0;transform:translateY(-8px);transition:opacity .4s,transform .4s;pointer-events:none;backdrop-filter:blur(12px)}body.show #controls,#controls:focus-within{opacity:1;transform:none;pointer-events:auto}#controls strong{display:block;letter-spacing:2px;font-size:13px;color:#c6fc73;margin-bottom:12px}nav{display:flex;flex-wrap:wrap;gap:7px;align-items:center}button,select{font:600 13px Arial;color:white;border:1px solid #ffffff30;background:#ffffff0e;border-radius:7px;padding:10px;cursor:pointer}select{background:#234451}button:hover{background:#ffffff25}p{font-size:11px;color:#b5cbd4;margin:13px 0 0;line-height:1.6}#error{position:fixed;inset:30px;display:none;background:#173747;padding:30px;border-radius:15px}
+#goalHud{position:fixed;left:20px;bottom:20px;padding:14px 17px;width:290px;max-width:calc(100vw - 40px);background:#123845ad;border:1px solid #ffffff35;border-radius:12px;backdrop-filter:blur(8px);pointer-events:none}#goalHud small{color:#d7ff9a;font-size:10px;letter-spacing:2px}#goalName{font-weight:bold;font-size:14px;margin:6px 0 8px}#goalLine{height:4px;background:#ffffff30;border-radius:5px;overflow:hidden}#goalProgress{height:100%;width:0;background:#c6fc73;transition:width .25s}#goalAmount{font-size:11px;color:#d0e7e9;display:block;margin:6px 0}#goalStats{font-size:11px;color:#e5fff2}#goalToast{position:fixed;top:24%;left:50%;transform:translateX(-50%);background:#d6ff9be8;color:#234539;padding:12px 22px;border-radius:12px;font-size:16px;font-weight:bold;opacity:0;transition:opacity .25s;pointer-events:none}.hide-goals #goalHud,.hide-goals #goalToast{display:none}
+#streamCountdown{position:fixed;z-index:10;top:8px;left:50%;transform:translateX(-50%);width:510px;max-width:calc(100vw - 32px);padding:19px 30px 17px;text-align:center;border-radius:38px;border:2px solid #76dcc66b;background:linear-gradient(155deg,#205b60 0%,#123b49 32%,#0a273a 65%,#071927 100%);box-shadow:inset 0 5px 5px #b3ffe535,inset 1px 0 2px #76eedb35,inset 0 -12px 9px #020e1cb3,0 8px 0 #071623,0 11px 0 #53cdbb54,0 22px 40px #03162370,0 0 24px #4bd7bb26;backdrop-filter:blur(8px);pointer-events:none;overflow:hidden}
+#streamCountdown:before{content:'';position:absolute;top:7px;left:6%;width:88%;height:30%;border-radius:50%;background:linear-gradient(#a2ffe432,#a2ffe400);filter:blur(1px)}
+#streamCountdown:after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 8% 69%,#7cffe03b 0 3px,transparent 4px),radial-gradient(circle at 91% 43%,#7cffe032 0 4px,transparent 5px),radial-gradient(circle at 85% 81%,#7cffe03b 0 2px,transparent 3px);border-radius:inherit}
+#streamTitle{position:relative;z-index:1;font-family:'Arial Black',Arial,sans-serif;font-size:28px;font-weight:900;line-height:1.2;letter-spacing:1px;color:#dcfff2;text-shadow:0 2px 0 #287c72,0 4px 0 #041520,0 5px 10px #0009;-webkit-text-stroke:.35px #d2fff0}
+#streamDigits{position:relative;z-index:1;display:block;margin:7px 0 0;font-family:'Arial Black',Arial,sans-serif;font-size:88px;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:5px;line-height:1.05;color:#b8ffdf;text-shadow:0 2px 0 #74dbbb,0 4px 0 #287b75,0 7px 0 #03121f,0 10px 14px #000a,0 0 22px #6cffc835;-webkit-text-stroke:1px #d8ffed}
+#streamCountdown.finished{background:linear-gradient(155deg,#24634f,#124434 45%,#09271f)}
+#controls{top:222px;z-index:20}#goalToast{top:46%}
+@media(max-width:600px){#streamCountdown{top:8px;width:365px;padding:17px 18px 16px;border-radius:30px}#streamTitle{font-size:23px}#streamDigits{font-size:72px}#controls{top:190px;right:16px;max-width:calc(100vw - 32px)}}
+@media(max-height:650px){#streamCountdown{top:8px;width:380px;padding:12px 20px 14px;border-radius:29px}#streamTitle{font-size:21px}#streamDigits{font-size:62px;margin-top:4px}#controls{top:160px}}
+</style></head><body><canvas id="game" aria-label="Бесконечный автоматический паркур на скутере"></canvas><aside id="streamCountdown" role="timer" aria-label="До начала стрима осталось 3 минуты" aria-live="off"><div id="streamTitle">Стрим начнётся</div><time id="streamDigits" datetime="PT3M">03:00</time></aside><div id="controls"><strong>JELLY RIDER / ПРИКЛЮЧЕНИЕ ×2.375</strong><nav><button id="pause">Пауза</button><button id="new">Новая трасса</button><select id="speed" aria-label="Скорость"><option value="9">Спокойно</option><option value="12.2" selected>Обычно</option><option value="16.4">Быстро</option></select><select id="biome" aria-label="Биом"><option value="-1">Авто: все биомы</option><option value="0">Мятное желе</option><option value="1">Манговое желе</option><option value="2">Ледяное желе</option><option value="3">Ягодное желе</option></select><button id="restartCountdown" title="Начать отсчёт с трёх минут">Таймер: заново</button><button id="goals">Цели: вкл/выкл</button><button id="full">Полный экран</button><button id="hide">Скрыть</button></nav><p>Едет и прыгает сам · Случайная бесконечная трасса · Без звука<br>Пробел — пауза · F — полный экран · N — новая трасса · H — скрыть панель · R — таймер заново</p></div><div id="error">Браузер не поддерживает WebGL. Включи аппаратное ускорение и открой файл заново.</div><aside id="goalHud"><small>ЦЕЛЬ ПО ПУТИ</small><div id="goalName">Проедь 400 метров</div><div id="goalLine"><div id="goalProgress"></div></div><span id="goalAmount">0 / 400</span><div id="goalStats">Маяки 0 · Платформы 0 · 0 очков</div></aside><div id="goalToast"></div><script>(()=>{'use strict';
+const $=id=>document.getElementById(id),canvas=$('game'),gl=canvas.getContext('webgl',{antialias:true,alpha:false});
+if(!gl){$('error').style.display='block';return;}
+
+const PLAYBACK_RATE=2.375,COUNTDOWN_DURATION=180000;let countdownDeadline=performance.now()+COUNTDOWN_DURATION,countdownShown=-1;
+function updateCountdown(now){let remaining=Math.max(0,Math.ceil((countdownDeadline-now)/1000));if(remaining===countdownShown)return;countdownShown=remaining;let text=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');$('streamDigits').textContent=text;$('streamDigits').setAttribute('datetime','PT'+remaining+'S');$('streamCountdown').setAttribute('aria-label','До начала стрима осталось '+text);$('streamCountdown').classList.toggle('finished',remaining===0);$('streamTitle').textContent=remaining===0?'Стрим начинается!':'Стрим начнётся';}
+function restartCountdown(){countdownDeadline=performance.now()+COUNTDOWN_DURATION;countdownShown=-1;updateCountdown(performance.now());}
+$('restartCountdown').onclick=restartCountdown;window.addEventListener('keydown',e=>{if(e.code==='KeyR'&&!e.repeat)restartCountdown();});updateCountdown(performance.now());
+
+const deformGLSL=`uniform float meshOffset;uniform float gelTime;uniform vec3 riderPos;uniform vec4 ripples[4];float wave(vec3 p){float y=.09*sin(p.x*1.6+gelTime*2.8)*cos(p.z*.6-gelTime*2.)+.04*sin(p.z*2.+gelTime*3.);y-=.065*exp(-dot(p.xz-riderPos.xz,p.xz-riderPos.xz)/2.);for(int i=0;i<4;i++){float age=gelTime-ripples[i].z,d=length(p.xz-ripples[i].xy);if(age>=0.)y+=.07*ripples[i].w*sin(d*7.-age*14.)*exp(-d*.7-age*2.);}return y;}vec3 deform(vec3 p,float mat,vec2 meta){if(mat<63.5)return p;if(mat>191.5)p.y+=sin(gelTime*1.6+meta.y)*.22;float w=wave(p);p.y+=w;p.x+=.028*sin(p.y*2.+gelTime*2.1+p.z*.7);return p;}`;
+const vs=`attribute vec3 p,n,c;attribute vec2 uv;attribute float mat;uniform mat4 vp,lightVP;varying vec3 color,pos,normal;varying float materialId;varying vec4 sunPos;${deformGLSL}void main(){vec3 worldP=p+vec3(0.,0.,meshOffset);pos=deform(worldP,mat,uv);color=c;normal=n;if(mat>63.5){float dx=(wave(worldP+vec3(.08,0.,0.))-wave(worldP-vec3(.08,0.,0.)))/.16,dz=(wave(worldP+vec3(0.,0.,.08))-wave(worldP-vec3(0.,0.,.08)))/.16;normal=normalize(n-vec3(dx*n.y,0.,dz*n.y));}materialId=mat;sunPos=lightVP*vec4(pos,1.);gl_Position=vp*vec4(pos,1.);}`;
+const fs=`precision highp float;varying vec3 color,pos,normal;varying float materialId;varying vec4 sunPos;uniform vec3 eye,cameraFocus,fogColor,lightColor,ambientColor;uniform sampler2D shadowMap;uniform float shadowEnabled,renderPass;uniform vec4 contactShadow;uniform float contactYaw;
+float unpack(vec4 v){return dot(v,vec4(.0000000596046448,.0000152587890625,.00390625,1.));}
+void main(){float mid=floor(materialId+.5),gel=step(63.5,mid),id=mid-64.-(mid>191.5?128.:0.),tile=mod(id,16.),biome=floor(id/16.);vec3 n=normalize(normal),base=color;vec3 view=normalize(eye-pos),sunDirection=normalize(vec3(-40.,65.,-30.));float diffuse=max(dot(n,sunDirection),0.),alpha=1.;
+if(gel>.5){vec3 a=vec3(.20,.84,.56),b=vec3(.16,.60,.59),stone=vec3(.22,.74,.87),wood=vec3(.98,.64,.34);if(biome>.5&&biome<1.5){a=vec3(1.,.72,.29);b=vec3(.98,.44,.28);stone=vec3(1.,.82,.48);wood=vec3(.95,.36,.25);}if(biome>1.5&&biome<2.5){a=vec3(.52,.91,.98);b=vec3(.37,.65,.95);stone=vec3(.60,.71,1.);wood=vec3(.73,.58,.94);}if(biome>2.5){a=vec3(.86,.30,.65);b=vec3(.49,.19,.63);stone=vec3(.50,.37,.87);wood=vec3(1.,.48,.35);}base=tile<.5?a:tile<2.5?b:tile<3.5?wood:tile<4.5?stone:tile<6.5?a*.82:tile<8.5?mix(fogColor,vec3(1.),.3):a;vec2 bubbleCell=fract(pos.xz*1.6)-.5;float bubbles=(1.-smoothstep(.055,.075,length(bubbleCell)))*step(.65,sin(dot(floor(pos.xz*1.6),vec2(12.98,78.23)))*.5+.5);base=mix(base,vec3(1.),bubbles*.16);
+vec3 ray=cameraFocus-eye;float len2=dot(ray,ray),t=dot(pos-eye,ray)/len2,d=length(pos-(eye+ray*clamp(t,0.,1.)));if(t>-.13&&t<.965&&pos.y>cameraFocus.y-.6){float cut=smoothstep(.85,1.9,d);float nearCamera=smoothstep(.35,1.65,length(pos-eye));alpha=mix(.055,1.,min(cut,nearCamera));}if(alpha>.995)alpha=1.;}
+if(renderPass<.5&&alpha<.999)discard;if(renderPass>.5&&alpha>=.999)discard;
+vec3 sc=sunPos.xyz/sunPos.w*.5+.5;float shade=0.;if(shadowEnabled>.5&&sc.x>.001&&sc.x<.999&&sc.y>.001&&sc.y<.999&&sc.z<1.){float bias=.0007+.0008*(1.-diffuse);for(int x=-1;x<=1;x++){for(int y=-1;y<=1;y++){float depth=unpack(texture2D(shadowMap,sc.xy+vec2(float(x),float(y))/1024.));shade+=sc.z-bias>depth?1.:0.;}}shade/=9.;}
+vec3 col=base*(ambientColor+lightColor*diffuse*(1.-shade*.70));if(gel>.5){float fresnel=pow(1.-abs(dot(n,view)),3.);float shine=pow(max(dot(n,normalize(sunDirection+view)),0.),76.);col=mix(col,fogColor,.10)+vec3(1.,.97,.91)*shine*.62+vec3(.24,.33,.36)*fresnel;col+=base*.1*max(dot(-n,sunDirection),0.);}
+// Soft contact shading is evaluated on the actual road surface, never on a disk mesh.
+vec2 delta=pos.xz-contactShadow.xz;float co=cos(contactYaw),si=sin(contactYaw);vec2 local=vec2(delta.x*co-delta.y*si,delta.x*si+delta.y*co);float r2=dot(local/vec2(.47,.95),local/vec2(.47,.95));float receiver=gel*smoothstep(.55,.93,n.y)*(1.-smoothstep(.20,.55,abs(pos.y-contactShadow.y)));float softShadow=exp(-r2*2.4)*(1.-smoothstep(2.,4.,r2))*contactShadow.w*receiver;col*=1.-softShadow;
+float fog=1.-exp(-distance(pos,eye)*.004);col=mix(col,fogColor,fog*.65);gl_FragColor=vec4(col,alpha);}`;
+
+function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
+let program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);gl.useProgram(program);let loc={};for(let k of ['p','n','c','uv','mat'])loc[k]=gl.getAttribLocation(program,k);loc.vp=gl.getUniformLocation(program,'vp');loc.eye=gl.getUniformLocation(program,'eye');gl.enable(gl.DEPTH_TEST);
+const C={grass:[.32,.66,.23],dirt:[.39,.26,.15],wood:[.73,.51,.28],stone:[.52,.59,.53],leaf:[.20,.49,.25],dark:[.10,.17,.19],mint:[.40,.89,.76],red:[.93,.29,.19],gold:[1,.79,.24]};C.grassSide=[.49,.31,.16];C.bark=[.38,.26,.14];C.cloud=[.94,.97,.99];let vertices=[];
+function rigidBox(x,y,z,w,h,d,col,top=col){let a=x-w/2,b=x+w/2,l=z-d/2,r=z+d/2,t=y+h,side=(col===C.dirt&&top===C.grass)?C.grassSide:col;face([a,t,l],[a,t,r],[b,t,r],[b,t,l],top,[0,1,0]);face([a,y,r],[a,y,l],[b,y,l],[b,y,r],side,[0,-1,0]);face([a,y,l],[a,t,l],[b,t,l],[b,y,l],side,[0,0,-1]);face([b,y,r],[b,t,r],[a,t,r],[a,y,r],side,[0,0,1]);face([a,y,r],[a,t,r],[a,t,l],[a,y,l],side,[-1,0,0]);face([b,y,l],[b,t,l],[b,t,r],[b,y,r],side,[1,0,0]);}
+
+// Original procedural pixel materials. No network or external assets.
+const atlasCanvas=document.createElement('canvas');atlasCanvas.width=atlasCanvas.height=128;const ac=atlasCanvas.getContext('2d');
+function texNoise(x,y,k){let n=Math.imul(x+31*k,374761393)^Math.imul(y+71,668265263);n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967295;}
+const baseColors=[[94,153,51],[117,79,49],[117,79,49],[169,119,63],[117,124,127],[113,85,49],[49,111,46],[194,179,128],[230,236,235],[72,75,77],[152,105,61],[90,142,48],[169,119,63],[114,119,123],[77,92,76],[105,76,45]];
+for(let k=0;k<16;k++)for(let y=0;y<32;y++)for(let x=0;x<32;x++){let b=baseColors[k],n=texNoise(x>>1,y>>1,k),m=.83+n*.29;
+if(k===0||k===11){let tuft=texNoise(x>>2,y>>2,k);m=.78+n*.26+tuft*.25;if((x+y*3)%17===0)m*=1.13;}
+if(k===1||k===2){if(n>.85)b=[145,130,101];if(n<.10)b=[80,55,38];if(k===2&&y<5+Math.floor(texNoise(x>>2,0,1)*5)){b=[82,143,45];m=.83+n*.3;}}
+if(k===3||k===12){let row=y>>3,xx=(x+(row%2)*13)%32;let seam=y%8===0||xx===0;m=.91+texNoise(x>>1,y,k)*.17;if(seam)b=[92,59,32];else if(y%8===1)b=[196,146,83];else if(texNoise(x>>2,row,9)>.82&&y%4===2)b=[135,87,44];if((xx===3||xx===29)&&y%8===4)b=[65,57,47];}
+if(k===4||k===13){let row=Math.floor(y/8),shift=row%2?7:0,xx=(x+shift)%16,yy=y%8;if(xx===0||yy===0)b=[65,73,75];else if(xx===1||yy===1)b=[158,164,159];else if(xx===15||yy===7)b=[89,96,98];m=.88+n*.23;if(k===13&&texNoise(x>>2,y>>2,k)>.7)b=[96,121,82];}
+if(k===5||k===15){let stripe=texNoise(x>>1,0,k);b=[98+stripe*45,68+stripe*27,36+stripe*16];if(x%8===0)b=[65,46,27];m=.85+n*.26;}
+if(k===6){m=.65+n*.52;if(texNoise(x>>2,y>>2,16)>.65)b=[76,140,51];if(n<.16)b=[29,74,34];}
+if(k===7){let r=Math.max(Math.abs(x-15.5),Math.abs(y-15.5));b=r%5<1?[103,77,43]:[185,153,94];m=.92+n*.12;}
+if(k===8)m=.94+n*.06;if(k===9)m=.86+n*.21;if(k===10){m=.85+n*.25;if(x===2||x===29||y===2||y===29)b=[84,53,28];if((x===5||x===26)&&(y===5||y===26))b=[52,57,57];}
+ac.fillStyle=`rgb(${b.map(v=>Math.max(0,Math.min(255,Math.round(v*m)))).join(',')})`;ac.fillRect(k%4*32+x,Math.floor(k/4)*32+y,1,1);}
+const atlas=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,atlas);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlasCanvas);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+function material(col,n){if(col===C.grass)return 0;if(col===C.dirt)return 1;if(col===C.grassSide)return 2;if(col===C.wood)return 3;if(col===C.stone)return 4;if(col===C.bark)return n[1]>.5?7:5;if(col===C.leaf)return 6;if(col===C.cloud)return 8;return -1;}
+function face(a,b,c,d,col,normal){let tile=material(col,normal),u=Math.hypot(d[0]-a[0],d[1]-a[1],d[2]-a[2]),v=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);if(tile===2)v=1;let points=[a,b,c,a,c,d],uv=[[0,0],[0,v],[u,v],[0,0],[u,v],[u,0]];for(let i=0;i<6;i++)vertices.push(...points[i],...normal,...col,...uv[i],softBuilding?64+Math.max(0,tile)+16*buildingBiome:(tile<0?tile:tile+16*buildingBiome));}
+// Small, real bevels catch sunlight along each individual block edge.
+function voxelDeck(p){let w=p.w,len=p.b-p.a,skin=p.skin,col=skin==='grass'?C.grass:skin==='stone'?C.stone:C.wood,x0=p.x-w/2,z0=p.a,e=.018,y=p.y+.012;
+for(let x=x0;x<x0+w-.001;x+=1)for(let z=z0;z<p.b-.001;z+=1){let right=Math.min(x+1,x0+w),far=Math.min(z+1,p.b),top=y+.018;face([x+e,top,z+e],[x+e,top,far-e],[right-e,top,far-e],[right-e,top,z+e],col,[0,1,0]);face([x,y,z],[x+e,top,z+e],[right-e,top,z+e],[right,y,z],col,[0,.707,-.707]);face([right,y,far],[right-e,top,far-e],[x+e,top,far-e],[x,y,far],col,[0,.707,.707]);face([x,y,far],[x+e,top,far-e],[x+e,top,z+e],[x,y,z],col,[-.707,.707,0]);face([right,y,z],[right-e,top,z+e],[right-e,top,far-e],[right,y,far],col,[.707,.707,0]);}}
+
+let softBuilding=true,impactWaves=[],bakingHeroModel=false;
+function gelWave(x,z,t){let y=.09*Math.sin(x*1.6+t*2.8)*Math.cos(z*.6-t*2)+.04*Math.sin(z*2+t*3);if(bike){let r2=(x-bike.x)**2+(z-bike.z)**2;y-=.065*Math.exp(-r2/2);}for(let w of impactWaves){let age=t-w.t,dist=Math.hypot(x-w.x,z-w.z);if(age>=0)y+=.07*w.power*Math.sin(dist*7-age*14)*Math.exp(-dist*.7-age*2);}return y;}
+function axisPoints(a,b,r){if(sceneryLowDetail)return[a,a+r,b-r,b];let out=[a,a+r*.3,a+r];for(let v=a+r+2.2;v<b-r-.1;v+=2.2)out.push(v);out.push(b-r,b-r*.3,b);return [...new Set(out)].sort((x,y)=>x-y);}
+function box(x,y,z,w,h,d,col,top=col){if(bakingHeroModel&&softBuilding)return;if(!softBuilding){rigidBox(x,y,z,w,h,d,col,top);return;}let r=Math.min(.48,w*.22,h*.3,d*.22),lo=[x-w/2,y,z-d/2],hi=[x+w/2,y+h,z+d/2],axes=lo.map((a,i)=>axisPoints(a,hi[i],r));
+function point(v){let c=v.map((p,i)=>Math.max(lo[i]+r,Math.min(hi[i]-r,p))),q=v.map((p,i)=>p-c[i]),l=Math.hypot(...q)||1;return{p:c.map((p,i)=>p+q[i]*r/l),n:q.map(v=>v/l)};}
+function side(fixed,sign,u,v,color){let us=axes[u],vs=axes[v];for(let i=0;i<us.length-1;i++)for(let j=0;j<vs.length-1;j++){let coords=[[us[i],vs[j]],[us[i],vs[j+1]],[us[i+1],vs[j+1]],[us[i+1],vs[j]]],pts=coords.map(uv=>{let p=[];p[fixed]=sign>0?hi[fixed]:lo[fixed];p[u]=uv[0];p[v]=uv[1];return point(p);}),tile=material(color,[fixed===0?sign:0,fixed===1?sign:0,fixed===2?sign:0]),encoded=(buildingMotionPhase>=0?192:64)+(tile<0?3:tile)+16*buildingBiome;for(let k of [0,1,2,0,2,3]){let p=pts[k];vertices.push(...p.p,...p.n,...color,...(buildingMotionPhase>=0?[0,buildingMotionPhase]:coords[k]),encoded);}}}
+side(1,1,0,2,top);side(1,-1,0,2,col);side(0,1,2,1,col);side(0,-1,2,1,col);side(2,1,0,1,col);side(2,-1,0,1,col);}
+function gelRamp(p){let start=p.b-p.ramp.len,len=p.ramp.len,h=p.ramp.h,steps=Math.ceil(len/.7),cols=Math.ceil(p.w/.85),n=[0,1,-h/len],l=Math.hypot(...n);n=n.map(v=>v/l);for(let i=0;i<cols;i++)for(let j=0;j<steps;j++){let x=p.x-p.w/2+i*p.w/cols,xx=x+p.w/cols,z=start+j*len/steps,zz=z+len/steps,y=p.y+j*h/steps,yy=p.y+(j+1)*h/steps;face([x,y,z],[x,yy,zz],[xx,yy,zz],[xx,y,z],C.wood,n);}face([p.x-p.w/2,p.y,p.b],[p.x+p.w/2,p.y,p.b],[p.x+p.w/2,p.y+h,p.b],[p.x-p.w/2,p.y+h,p.b],C.wood,[0,0,1]);}
+function updateImpacts(){impactWaves=impactWaves.filter(w=>clock-w.t<3).slice(-4);}
+function bypassGates(p){if(!p.gate)return;let g=p.gate;g.kind='gelDrum';g.x=p.x-1.65;g.w=2.8;g.h=2.7;g.d=1.6;p.knots=[{z:p.a,x:p.x},{z:g.z-4,x:p.x+1.75},{z:g.z+4,x:p.x+1.75},{z:p.b,x:p.x}];p.gate=null;}
+function gelMovingObjects(t){for(let o of decor)if(o.kind==='gelDrum'){buildingBiome=o.biome??0;box(o.x,o.y,o.z,o.w,2.7+Math.sin(t*2+o.phase)*.35,o.d,C.wood);}}
+
+let cameraFov=.91;
+function cross(a,b){return[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}function norm(a){let l=Math.hypot(...a);return a.map(v=>v/l);}function dot(a,b){return a.reduce((v,x,i)=>v+x*b[i],0);}function multiply(a,b){let r=new Float32Array(16);for(let c=0;c<4;c++)for(let row=0;row<4;row++)for(let k=0;k<4;k++)r[c*4+row]+=a[k*4+row]*b[c*4+k];return r;}
+function matrix(eye,target){let zz=norm(eye.map((v,i)=>v-target[i])),xx=norm(cross([0,1,0],zz)),yy=cross(zz,xx);let view=[xx[0],yy[0],zz[0],0,xx[1],yy[1],zz[1],0,xx[2],yy[2],zz[2],0,-dot(xx,eye),-dot(yy,eye),-dot(zz,eye),1];let f=1/Math.tan(cameraFov/2),a=canvas.width/canvas.height,near=.1,far=600;return multiply([f/a,0,0,0,0,f,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0],view);}
+const smooth=t=>t*t*(3-2*t),lerp=(a,b,t)=>a+(b-a)*t;
+let seed=Date.now()>>>0;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}const pick=a=>a[Math.floor(rand()*a.length)];
+let pieces=[],decor=[],motions=[],nextZ=0,lastX=0,lastY=0,sectionCount=0,dirty=true,staticCount=0,journey=0,paused=false,pace=12.2,last=0,clock=0,hideAt=0;
+const staticBuffer=gl.createBuffer(),dynamicBuffer=gl.createBuffer();
+function tree(x,y,z){box(x,y,z,.65,2.9,.65,C.bark);box(x,y+2.3,z,3.2,1.8,3,C.leaf);box(x+.25,y+3.8,z,2.1,1.1,2.1,C.leaf);box(x-1.1,y+2.7,z+.5,1.2,1.1,1.7,C.leaf);}
+function platform(p){sceneryLowDetail=false;softBuilding=true;if(p.hover){buildingBiome=p.biome??0;drawHoverGeometry(p);return;}buildingBiome=p.biome??0;if(p.motion){for(let side of [-1,1])box(p.x+side*(p.w/2-.45),p.y-9,(p.a+p.b)/2,.65,8,.65,C.stone);return;}let mid=(p.a+p.b)/2,len=p.b-p.a,skin=p.skin;box(p.x,p.y-.65,mid,p.w,.65,len,skin==='grass'?C.dirt:skin==='stone'?C.stone:C.wood,skin==='grass'?C.grass:skin==='stone'?[.64,.67,.64]:[.78,.59,.35]);if(skin==='grass'){box(p.x,p.y-.15,mid,p.w,.15,len,C.grass);box(p.x,p.y-2.8,mid,p.w*.75,2.15,len*.78,C.dirt);}
+if(p.ramp)gelRamp(p);
+if(p.support){for(let side of [-1,1])box(p.x+side*(p.w/2-.45),p.y-9,mid,.65,8.35,.65,C.stone);}}
+function addPiece(x,y,a,len,w,skin,extra={}){let p={x,y,a,b:a+len,w,skin,knots:[],phase:rand()*6.28,...extra};pieces.push(p);return p;}
+function solid(x,y,z,w,h,d){decor.push({kind:'wall',x,y,z,w,h,d});}
+function quiet(p,a,b){(p.quiet??=[]).push([a,b]);}
+let buildingBiome=0,fixedBiome=-1;
+const worlds=[{sky:[.46,.79,.91],sun:[.66,.62,.51],ambient:[.43,.51,.59]},{sky:[.80,.73,.53],sun:[.82,.64,.40],ambient:[.49,.46,.39]},{sky:[.63,.76,.87],sun:[.62,.69,.76],ambient:[.48,.57,.67]},{sky:[.22,.14,.23],sun:[.82,.39,.22],ambient:[.41,.33,.42]}];
+let environment={sky:[...worlds[0].sky],sun:[...worlds[0].sun],ambient:[...worlds[0].ambient]};
+const fogUniform=gl.getUniformLocation(program,'fogColor'),sunUniform=gl.getUniformLocation(program,'lightColor'),ambientUniform=gl.getUniformLocation(program,'ambientColor');
+function updateEnvironment(p,dt){let target=worlds[p.piece?.biome??sample(p.z,clock).piece.biome??0],f=1-Math.exp(-dt*.75);for(let key of ['sky','sun','ambient'])environment[key]=environment[key].map((v,i)=>lerp(v,target[key][i],f));}
+function generateBiomes(){let before=pieces.length,db=decor.length,biome=fixedBiome<0?Math.floor(sectionCount/6)%4:fixedBiome;generateBase();for(let i=before;i<pieces.length;i++){pieces[i].biome=biome;bypassGates(pieces[i]);}for(let i=db;i<decor.length;i++)decor[i].biome=biome;
+let p=pieces[before],end=pieces[pieces.length-1];for(let side of [-1,1]){let x=p.x+side*(12+rand()*6),z=(p.a+end.b)*.5;decor.push({kind:'biomeScenery',x,y:p.y-2,z,w:6+rand()*3,biome});}dirty=true;}
+function drawBiomeObject(o){let b=o.biome??0;if(o.kind==='tree'&&b!==0){if(b===1){box(o.x,o.y,o.z,.75,3.8,.75,C.leaf);box(o.x-.8,o.y+1.5,o.z,1.2,.6,.6,C.leaf);box(o.x-1.2,o.y+1.5,o.z,.55,1.4,.55,C.leaf);box(o.x+.8,o.y+2.3,o.z,1,.6,.6,C.leaf);box(o.x+1.15,o.y+2.3,o.z,.5,1.2,.5,C.leaf);}if(b===2){box(o.x,o.y,o.z,.5,4,.5,C.bark);for(let k=0;k<3;k++){let w=3.6-k*.85;box(o.x,o.y+1.4+k*.9,o.z,w,.8,w,C.leaf);box(o.x,o.y+2.2+k*.9,o.z,w,.12,w,C.grass);}}if(b===3){for(let k=0;k<3;k++)box(o.x+(k-1)*.65,o.y,o.z,.7,2.4+(k===1?1.8:0),.7,C.stone);box(o.x,o.y+1.3,o.z-.4,.17,2.5,.12,C.red);}return true;}
+if(o.kind==='biomeScenery'){if(b===0){box(o.x,o.y-2,o.z,o.w,2,o.w,C.dirt,C.grass);tree(o.x,o.y,o.z);}if(b===1){for(let k=0;k<3;k++)box(o.x,o.y+k*.65,o.z,o.w-k*1.5,.65,o.w-k*1.5,C.dirt,C.grass);drawBiomeObject({...o,kind:'tree',y:o.y+1.95});}if(b===2){box(o.x,o.y-1.8,o.z,o.w,1.8,o.w,C.stone,C.grass);drawBiomeObject({...o,kind:'tree',y:o.y});}if(b===3){box(o.x,o.y-2,o.z,o.w,2,o.w,C.stone);for(let k=0;k<4;k++)box(o.x+(k-1.5)*1.1,o.y,o.z,1,1.8+(k%2)*2.1,1.2,C.stone);box(o.x+.6,o.y-7,o.z,.65,7,.6,C.red);box(o.x+.6,o.y,o.z,.9,.07,1.1,C.gold);}return true;}return false;}
+function biomeParticles(p,t){softBuilding=false;let b=sample(p.z,t).piece.biome??0;if(b!==2&&b!==3)return;buildingBiome=0;for(let k=0;k<60;k++){let xx=p.x+Math.sin(k*57.3)*13+Math.sin(t*.3+k)*.5,zz=p.z+(k*7.31%43)-12,yy=p.y+((k*.713-t*(b===2?.8:-.6))%12+12)%12-2,size=b===2?.035:.025;box(xx,yy,zz,size,size*(b===2?1:2.5),size,b===2?[.94,.98,1]:[1,.43,.09]);}}
+
+let buildingMotionPhase=-1,sceneryLowDetail=false;
+let routeBeacons=[],beaconCount=0,hoverCount=0,adventureScore=0,missionIndex=0,missionBase=null,toastEnd=0,hudUpdate=0,lastHover=null;
+const missions=[{name:'Проедь 400 метров',key:'distance',target:400},{name:'Преодолей 6 парящих площадок',key:'hover',target:6},{name:'Пройди 3 маяка',key:'beacons',target:3}];
+function generateBase(){let before=pieces.length,db=decor.length,start=nextZ,pattern=sectionCount%6,serial=sectionCount;
+if(pattern===0||pattern===4){let x=lastX+(rand()-.5)*2,y=lastY,len=pattern===0?68+rand()*12:48+rand()*14,p=addPiece(x,y,start,len,9.5,'grass',{mode:0,support:false});p.knots=[{z:start,x},{z:start+len*.5,x:x+(pattern===4?1.5:.4)},{z:p.b,x}];p.road=true;lastX=x;lastY=y;nextZ=p.b+4.5;sectionCount++;dirty=true;}
+else if(pattern===2||pattern===5){let x=lastX+(rand()-.5)*2,y=lastY,cursor=start,n=pattern===2?4:3;for(let k=0;k<n;k++){let xx=x+Math.sin(k*1.5)*1.5,yy=y+Math.sin(k*.9)*.8,len=6.2+rand()*1.3,p=addPiece(xx,yy,cursor,len,4.7+rand()*.5,'grass',{mode:7,support:false,hover:true,motion:true});cursor=p.b+4.1+rand()*.7;lastX=xx;lastY=yy;}nextZ=cursor;sectionCount++;dirty=true;}
+else generateOriginalBase(pick(pattern===1?[1,4,6]:[2,5,8,9]));
+let added=pieces.slice(before),last=added[added.length-1];for(let p of added){let stride=p.road?14:18;for(let k=0,z=p.a+6;z<p.b-3;z+=stride,k++){let side=k%2?1:-1;decor.push({kind:'biomeScenery',x:p.x+side*(p.w/2+5.5+rand()*2),y:p.y-1.5+rand()*1.2,z,w:5.8+rand()*1.5});decor.push({kind:pick(['mushroomGarden','tinyHouse','jellyBeacon']),x:p.x-side*(p.w/2+3.1),y:p.y+.25,z:z+2,w:2.5});}}
+if(serial%3===2){let z=last.b-2.1,marker={kind:'checkpoint',x:px(last,z),y:last.y,z,w:Math.max(4.5,last.w-1),passed:false};decor.push(marker);routeBeacons.push(marker);}
+}
+function drawHoverGeometry(p){buildingMotionPhase=p.motion?p.phase:-1;box(p.x,p.y-.65,(p.a+p.b)/2,p.w,.65,p.b-p.a,C.dirt,C.grass);box(p.x,p.y-.79,(p.a+p.b)/2,p.w*.78,.18,(p.b-p.a)*.82,C.stone);for(let side of [-1,1])box(p.x+side*p.w*.32,p.y-1.12,(p.a+p.b)/2,.32,.38,.55,C.cloud);buildingMotionPhase=-1;}
+function adventureDecor(o){let kinds=['roadLight','checkpoint','mushroomGarden','tinyHouse','jellyBeacon'];if(!kinds.includes(o.kind))return false;sceneryLowDetail=true;softBuilding=true;buildingBiome=o.biome??0;
+
+if(o.kind==='checkpoint'){let half=o.w/2;for(let s of [-1,1]){box(o.x+s*half,o.y,o.z,.38,4.7,.45,C.stone);box(o.x+s*half,o.y+4.7,o.z,.65,.25,.65,C.cloud);}box(o.x,o.y+4.6,o.z,o.w,.37,.45,C.wood);softBuilding=false;for(let i=0;i<5;i++)box(o.x+(i-2)*.48,o.y+4.68,o.z-.25,.26,.18,.08,[.80,1,.36]);softBuilding=true;}
+if(o.kind==='mushroomGarden'){box(o.x,o.y-.45,o.z,3.7,.45,3.4,C.dirt,C.grass);for(let i=0;i<3;i++){let x=o.x+(i-1)*.62,y=o.y,z=o.z+(i%2)*.45;box(x,y,z,.22,.85+i*.16,.22,C.bark);box(x,y+.73+i*.16,z,1.05,.5,1.05,i%2?C.leaf:C.wood);}}
+if(o.kind==='tinyHouse'){box(o.x,o.y-.4,o.z,3.8,.4,3.4,C.stone);box(o.x,o.y,o.z,2.4,1.9,2.2,C.wood);box(o.x,o.y+1.8,o.z,3,.6,2.8,C.leaf);softBuilding=false;box(o.x,o.y,o.z-1.12,.54,1.13,.05,[.20,.32,.38]);for(let s of [-1,1])box(o.x+s*.78,o.y+.85,o.z-1.12,.43,.48,.06,[.75,1,.85]);softBuilding=true;}
+if(o.kind==='jellyBeacon'){box(o.x,o.y-.4,o.z,2.5,.4,2.5,C.stone);box(o.x,o.y,o.z,.52,3.4,.52,C.wood);box(o.x,o.y+3.1,o.z,1.5,.9,1.5,C.cloud);box(o.x,o.y+4,o.z,.6,.35,.6,C.leaf);}sceneryLowDetail=false;return true;}
+function adventureState(){return{hover:hoverCount,jumps,beacons:beaconCount,distance:travel};}
+function resetAdventure(){beaconCount=hoverCount=adventureScore=missionIndex=0;missionBase=adventureState();toastEnd=hudUpdate=0;lastHover=null;}
+function adventureLanding(p){if(p?.hover&&p!==lastHover){hoverCount++;lastHover=p;}}
+function adventureStep(dt){for(let b of routeBeacons)if(!b.passed&&bike.z>=b.z){b.passed=true;beaconCount++;adventureScore+=100;}
+if(!missionBase)return;let m=missions[missionIndex%missions.length],state=adventureState();if(state[m.key]-missionBase[m.key]>=m.target){adventureScore+=250;missionIndex++;missionBase=state;toastEnd=performance.now()+2200;$('goalToast').textContent='Цель выполнена! +250';}if(routeBeacons.length>16)routeBeacons=routeBeacons.filter(b=>!b.passed);}
+function updateAdventureHud(now){if(now<hudUpdate)return;hudUpdate=now+100;if(!missionBase)return;let m=missions[missionIndex%missions.length],value=Math.min(m.target,Math.floor(adventureState()[m.key]-missionBase[m.key]));$('goalName').textContent=m.name;$('goalProgress').style.width=Math.max(0,value/m.target*100)+'%';$('goalAmount').textContent=value+' / '+m.target;$('goalStats').textContent='Маяки '+beaconCount+' · Платформы '+hoverCount+' · '+adventureScore+' очков';$('goalToast').style.opacity=now<toastEnd?'1':'0';}
+
+function generateOriginalBase(forcedType){let type=forcedType??(sectionCount===0?0:Math.floor(rand()*10)),x=lastX+(rand()-.5)*3,y=clamp(lastY+(rand()-.5)*1.2,-1,5),a=nextZ;
+if(type===7){for(let k=0;k<3;k++){let xx=x+(k%2?1.2:-1.2),yy=y+k*.5,p=addPiece(xx,yy,a+k*9.5,5,3.8,'stone',{support:true});solid(xx+2.6,yy,a+k*9.5+2.5,.7,5.5,1.3);}lastX=x-1.2;lastY=y+1;nextZ=a+28.5;sectionCount++;dirty=true;return;}
+let len=[32,42,33,28,37,34,36,30,28,34][type],w=type===3?3.2:type===2?5.8:10,skin=type===3?'wood':type===4||type===1?'stone':'grass',p=addPiece(x,y,a,len,w,skin,{support:true,mode:type});
+if(type===0){for(let s of [-1,1]){decor.push({kind:'tree',x:x+s*4.5,y,z:a+10});solid(x+s*4.7,y,a+23,.7,5.5,1);}p.knots=[{z:a,x},{z:a+len*.5,x:x+1},{z:p.b,x}];}
+if(type===1){p.knots=[{z:a,x}];for(let k=0;k<3;k++){let z=a+8+k*11,side=k%2?-1:1,pass=x+side*2.85;solid(x-side*1.9,y,z,5.9,5.4,1.2);p.knots.push({z,x:pass});quiet(p,z-3.1,z+3.1);}p.knots.push({z:p.b,x});}
+if(type===2){p.ceiling=y+3.65;quiet(p,a+3,p.b-1);for(let s of [-1,1])solid(x+s*(w/2-.2),y,a+len/2,.7,3.65,len-5);decor.push({kind:'roof',x,y:y+3.65,z:a+len/2,w:w+1.4,d:len-5});p.knots=[{z:a,x},{z:a+10,x:x-.65},{z:a+21,x:x+.65},{z:p.b,x}];}
+if(type===3){for(let k=0;k<5;k++)for(let s of [-1,1])decor.push({kind:'post',x:x+s*1.48,y,z:a+2+k*5.7,w:.16,h:1.2,d:.16});}
+if(type===4){p.knots=[{z:a,x}];for(let k=0;k<3;k++){let z=a+8+k*10,pass=x+(k%2?-2.25:2.25),left=x-w/2,right=x+w/2;solid((left+pass-1.45)/2,y,z,pass-1.45-left,5,1.2);solid((pass+1.45+right)/2,y,z,right-pass-1.45,5,1.2);p.knots.push({z,x:pass});quiet(p,z-3,z+3);}p.knots.push({z:p.b,x});}
+if(type===5){let g={kind:'gate',x,y,z:a+17,w:5.2,h:.7,d:.7,phase:rand()*7.8};decor.push(g);p.gate=g;quiet(p,a+4,p.b-1);for(let s of [-1,1])solid(x+s*3.1,y,a+17,.7,6,1);solid(x,y+5.8,a+17,6.9,.45,1.2);}
+if(type===6){p.knots=[{z:a,x}];for(let k=0;k<3;k++){let z=a+8+k*9,side=k%2?-1:1;decor.push({kind:'crate',x:x-side*1.7,y,z,w:3.7});p.knots.push({z,x:x+side*2.25});quiet(p,z-3,z+3);}p.knots.push({z:p.b,x});}
+if(type===8){p.ramp={len:6.5,h:1.7};for(let k=0;k<3;k++)solid(x+(k%2?1:-1)*4.6,y,a+5+k*6,.8,5.2,1.4);}
+if(type===9){p.jump={a:a+11,b:a+21,h:1.85,obstacleZ:a+15};decor.push({kind:'barrier',x,y,z:a+15,w});quiet(p,a+5,a+26);}
+if(skin==='grass')for(let k=0;k<4;k++)decor.push({kind:'tuft',x:x+(k%2?1:-1)*(w/2-.65),y,z:a+4+k*6});
+for(let k=0;k<2;k++)decor.push({kind:'cloud',x:x+(k?1:-1)*(20+rand()*17),y:y-8-rand()*5,z:a+rand()*len,w:8+rand()*4});lastX=x;lastY=y;nextZ=p.b+(type===8?7:4.5);sectionCount++;dirty=true;}
+function denseDecor(o){if(o.kind==='wall'){box(o.x,o.y,o.z,o.w,o.h,o.d,C.stone);box(o.x,o.y+o.h,o.z,o.w+.1,.12,o.d+.1,C.stone);}if(o.kind==='roof'){box(o.x,o.y,o.z,o.w,.8,o.d,C.dirt,C.grass);}if(o.kind==='post')box(o.x,o.y,o.z,o.w,o.h,o.d,C.bark);if(o.kind==='tuft'){box(o.x,o.y,o.z,.08,.42,.55,C.leaf);box(o.x,o.y,o.z,.5,.31,.08,C.leaf);}}
+function gateLift(o,t){let f=((t+o.phase)%7.8+7.8)%7.8;if(f<1.1||f>=6.5)return 0;if(f<2.1)return 4.9*smooth(f-1.1);if(f<5.5)return 4.9;return 4.9*(1-smooth(f-5.5));}
+function dynamicCourse(t){softBuilding=true;for(let o of decor)if(o.kind==='gate'){buildingBiome=o.biome??0;let lift=gateLift(o,t);box(o.x,o.y+lift,o.z,o.w,o.h,o.d,C.wood);for(let s of [-1,1])box(o.x+s*2.7,o.y+lift-.08,o.z,.25,o.h+.16,1,C.red);}}
+
+function drawDecor(o){if(o.kind==='heroDisplay'){drawHeroDisplay(o);return;}if(adventureDecor(o))return;sceneryLowDetail=o.kind==='biomeScenery';softBuilding=true;buildingBiome=o.biome??0;if(drawBiomeObject(o))return;denseDecor(o);if(o.kind==='tree')tree(o.x,o.y,o.z);if(o.kind==='cloud'){box(o.x,o.y,o.z,o.w,1.2,5,C.cloud);box(o.x+2,o.y+1,o.z,5,1.1,4,C.cloud);}if(o.kind==='crate'){box(o.x,o.y,o.z,o.w,1.5,o.w,C.wood);box(o.x,o.y+1.5,o.z,o.w+.1,.12,o.w+.1,C.wood);for(let s of [-1,1])box(o.x+s*(o.w/2-.16),o.y,o.z,.18,1.5,o.w+.025,[.42,.28,.14]);}if(o.kind==='pillar'){box(o.x,o.y,o.z,o.w,3+o.w,o.w,C.stone);box(o.x,o.y+3+o.w,o.z,o.w+1,.3,o.w+1,C.wood);}if(o.kind==='arch'){for(let s of [-1,1])box(o.x+s*(o.w/2-.4),o.y,o.z,.8,4.7,.8,C.stone);box(o.x,o.y+4.4,o.z,o.w,.7,1.15,C.wood);}if(o.kind==='barrier'){for(let s of [-1,1])box(o.x+s*(o.w/2-.3),o.y,o.z,.35,1.4,.4,C.stone);box(o.x,o.y+.6,o.z,o.w,.5,.5,[.83,.39,.17]);}}
+let meshWorldShift=0,chunkSerial=0,staticChunks=new Map(),drawingTransparent=false,heroSeed=(Date.now()^0x51c4e7)>>>0;
+function heroRandom(){heroSeed=(Math.imul(heroSeed,1664525)+1013904223)>>>0;return heroSeed/4294967296;}
+
+const heroMeshCache=new Map();let nextCharacterZ=40,lastCharacterKind=-1;
+const heroFlags=['portraitHero','seatedHero','shamanHero','archerHero','giraffeHero','medicHero','kittensHero','laptopHero',null,'photoWomanHero','photoManHero'];
+function getHeroMesh(kind,style=0){let key=kind+':'+(kind===8?style:0),cached=heroMeshCache.get(key);if(cached)return cached;
+let savedVertices=vertices,savedSoft=softBuilding,savedBiome=buildingBiome,savedDetail=sceneryLowDetail,savedPhase=buildingMotionPhase;vertices=[];bakingHeroModel=true;
+try{let descriptor={x:0,y:0,z:0,biome:0,hasHero:true,heroStyle:style};if(heroFlags[kind])descriptor[heroFlags[kind]]=true;pixelHero(descriptor);let data=new Float32Array(vertices),min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(let i=0;i<data.length;i+=12)for(let a=0;a<3;a++){min[a]=Math.min(min[a],data[i+a]);max[a]=Math.max(max[a],data[i+a]);}cached={data,min,max,cx:(min[0]+max[0])/2,cz:(min[2]+max[2])/2};heroMeshCache.set(key,cached);return cached;}
+finally{vertices=savedVertices;softBuilding=savedSoft;buildingBiome=savedBiome;sceneryLowDetail=savedDetail;buildingMotionPhase=savedPhase;bakingHeroModel=false;}}
+function heroFootprint(mesh,yaw){let w=mesh.max[0]-mesh.min[0],d=mesh.max[2]-mesh.min[2],co=Math.abs(Math.cos(yaw)),si=Math.abs(Math.sin(yaw));return{w:Math.max(3.2,w*co+d*si+1.15),d:Math.max(3.2,d*co+w*si+1.15)};}
+function drawHeroDisplay(o){let mesh=getHeroMesh(o.heroKind,o.heroStyle),co=Math.cos(o.yaw),si=Math.sin(o.yaw);softBuilding=false;buildingBiome=0;sceneryLowDetail=false;
+// Both layers are rigid. The flat upper face and the character share one ground height.
+let colors=[[.27,.63,.54],[.75,.57,.32],[.43,.64,.76],[.48,.35,.60]],side=colors[o.biome??0],top=side.map(v=>Math.min(1,v*1.12));rigidBox(o.x,o.y-.52,o.z,o.w,.43,o.d,side);rigidBox(o.x,o.y-.09,o.z,o.w-.12,.09,o.d-.12,side,top);
+for(let i=0;i<mesh.data.length;i+=12){let v=mesh.data,dx=v[i]-mesh.cx,dz=v[i+2]-mesh.cz,nx=v[i+3],nz=v[i+5];vertices.push(o.x+dx*co+dz*si,o.y+.006+v[i+1]-mesh.min[1],o.z+dz*co-dx*si,nx*co+nz*si,v[i+4],nz*co-nx*si,v[i+6],v[i+7],v[i+8],v[i+9],v[i+10],v[i+11]);}softBuilding=true;}
+const sideSceneryKinds=new Set(['biomeScenery','mushroomGarden','tinyHouse','jellyBeacon','tree','pillar','arch']);
+function sceneryOverlapsHero(o,hero){if(!sideSceneryKinds.has(o.kind))return false;let radius=o.kind==='biomeScenery'?Math.max((o.w??6)/2,2.4):o.kind==='tree'?2.0:2.5;return Math.abs(o.x-hero.x)<hero.w/2+radius+.9&&Math.abs(o.z-hero.z)<hero.d/2+radius+.9;}
+function clearHeroSpace(hero){decor=decor.filter(o=>{if(!sceneryOverlapsHero(o,hero))return true;let cached=staticChunks.get(o.chunk);if(cached){gl.deleteBuffer(cached.buffer);staticChunks.delete(o.chunk);}return false;});}
+function generate(){let before=pieces.length,db=decor.length;generateBiomes();let id=++chunkSerial;for(let i=before;i<pieces.length;i++)pieces[i].chunk=id;for(let i=db;i<decor.length;i++)decor[i].chunk=id;
+// Reserve existing character platforms before later chunks can add scenery around them.
+for(let hero of decor.filter(o=>o.kind==='heroDisplay'))clearHeroSpace(hero);
+for(let p of pieces.slice(before)){let z=p.a+(p.b-p.a)*(.32+heroRandom()*.36);if(z<nextCharacterZ)continue;
+let kind=Math.floor(heroRandom()*(lastCharacterKind<0?11:10));if(lastCharacterKind>=0&&kind>=lastCharacterKind)kind++;let style=Math.floor(heroRandom()*3),side=heroRandom()<.5?-1:1,yaw=side<0?.35:-.35,mesh=getHeroMesh(kind,style),footprint=heroFootprint(mesh,yaw),roadX=px(p,z);
+let hero={kind:'heroDisplay',heroKind:kind,heroStyle:style,chunk:id,biome:p.biome??0,x:roadX+side*(p.w/2+2.0+footprint.w/2),y:p.y+.035,z,yaw,...footprint};decor.push(hero);clearHeroSpace(hero);nextCharacterZ=z+85+heroRandom()*60;lastCharacterKind=kind;}
+dirty=true;}
+
+function clearMeshCache(){for(let c of staticChunks.values())gl.deleteBuffer(c.buffer);staticChunks.clear();meshWorldShift=0;chunkSerial=0;}
+function rebuild(){let active=new Map();for(let p of pieces){let g=active.get(p.chunk);if(!g)active.set(p.chunk,g={pieces:[],decor:[]});g.pieces.push(p);}for(let o of decor){let g=active.get(o.chunk);if(!g)active.set(o.chunk,g={pieces:[],decor:[]});g.decor.push(o);}for(let [id,c]of staticChunks)if(!active.has(id)){gl.deleteBuffer(c.buffer);staticChunks.delete(id);}
+for(let [id,g]of active){if(staticChunks.has(id))continue;vertices=[];g.pieces.forEach(platform);g.decor.forEach(drawDecor);let data=new Float32Array(vertices),buffer=gl.createBuffer(),minZ=Infinity,maxZ=-Infinity;for(let i=2;i<data.length;i+=12){minZ=Math.min(minZ,data[i]);maxZ=Math.max(maxZ,data[i]);}gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);staticChunks.set(id,{buffer,count:data.length/12,shift:meshWorldShift,minZ,maxZ});}staticCount=0;for(let c of staticChunks.values())staticCount+=c.count;dirty=false;}
+let movingData=new Float32Array(65536),movingAllocated=0;
+function uploadMovingMesh(){if(movingData.length<vertices.length)movingData=new Float32Array(2**Math.ceil(Math.log2(vertices.length)));movingData.set(vertices);if(movingAllocated<movingData.byteLength){gl.bufferData(gl.ARRAY_BUFFER,movingData.byteLength,gl.DYNAMIC_DRAW);movingAllocated=movingData.byteLength;}gl.bufferSubData(gl.ARRAY_BUFFER,0,movingData.subarray(0,vertices.length));}
+function drawCachedWorld(shadow){let u=shadow?shadowMeshOffset:mainMeshOffset;for(let c of staticChunks.values()){let offset=meshWorldShift-c.shift;if(drawingTransparent&&(c.minZ+offset>bike.z+2.5||c.maxZ+offset<cam[2]-3))continue;if(shadow&&(c.minZ+offset>bike.z+115||c.maxZ+offset<bike.z-38))continue;gl.uniform1f(u,offset);if(shadow)shadowDraw(c.buffer,c.count);else draw(c.buffer,c.count);}gl.uniform1f(u,0);}
+
+const contactUniform=gl.getUniformLocation(program,'contactShadow'),contactYawUniform=gl.getUniformLocation(program,'contactYaw');
+function setContactShadow(p){let q=terrain(p.z,p.x,clock),floor=q?surfaceY(q,p.z,clock):p.y,h=q?Math.max(0,p.y-floor):100;gl.uniform4fv(contactUniform,new Float32Array([p.x,floor,p.z,q?.28*Math.exp(-h*1.1):0]));gl.uniform1f(contactYawUniform,p.yaw||0);}
+// Voxel portrait: dark short hair, glasses, white headphones, charcoal T-shirt,
+// sand cargo trousers and a turquoise pixel pickaxe inspired by the supplied still.
+function portraitHero(o){softBuilding=false;buildingBiome=0;let start=vertices.length,x=o.x+(o.biome===1?.9:.8),y=o.y+(o.biome===1?1.95:.04),z=o.z-(o.biome===1?1:2.2);
+let skin=[.79,.58,.41],hair=[.055,.046,.039],shirt=[.13,.12,.115],pants=[.42,.34,.23],frame=[.07,.10,.08],white=[.88,.89,.86];
+for(let side of [-1,1]){box(x+side*.22,y,z,.34,.87,.43,pants);box(x+side*.24,y+.35,z-.23,.22,.28,.10,[.36,.29,.20]);box(x+side*.22,y,z-.09,.37,.15,.57,[.16,.13,.10]);}
+box(x,y+.86,z,.92,.91,.53,shirt);box(x,y+1.75,z,.31,.16,.31,skin);
+box(x,y+1.87,z,.78,.72,.69,skin);box(x,y+2.49,z+.015,.80,.16,.73,hair);box(x,y+2.23,z+.31,.80,.32,.12,hair);
+for(let side of [-1,1]){box(x+side*.35,y+2.36,z-.27,.13,.18,.16,hair);box(x+side*.42,y+2.10,z,.10,.22,.19,skin);box(x+side*.56,y+1.27,z,.27,.39,.39,shirt);box(x+side*.56,y+.98,z-.015,.25,.35,.30,skin);}
+// Distinct brows, eyes, rectangular spectacle rims and bridge.
+for(let side of [-1,1]){let ex=x+side*.19;box(ex,y+2.33,z-.356,.28,.045,.04,hair);box(ex,y+2.20,z-.36,.22,.115,.025,[.94,.92,.85]);box(ex-side*.016,y+2.21,z-.378,.075,.09,.024,[.075,.07,.045]);
+box(ex,y+2.34,z-.398,.34,.035,.035,frame);box(ex,y+2.115,z-.398,.34,.035,.035,frame);for(let edge of [-1,1])box(ex+edge*.155,y+2.13,z-.398,.032,.22,.035,frame);box(x+side*.37,y+2.24,z-.18,.032,.035,.40,frame);}
+box(x,y+2.265,z-.40,.10,.035,.04,frame);box(x,y+2.09,z-.39,.12,.16,.13,skin);
+box(x,y+1.99,z-.36,.29,.11,.025,[.24,.095,.07]);box(x,y+2.045,z-.38,.25,.032,.025,[.94,.88,.73]);box(x,y+1.985,z-.38,.18,.032,.028,[.68,.27,.22]);
+// Headphone band and ear cups.
+box(x,y+2.67,z+.04,.93,.055,.16,white);for(let side of [-1,1]){box(x+side*.455,y+2.19,z+.04,.07,.49,.15,white);box(x+side*.47,y+2.17,z+.035,.17,.29,.26,white);box(x+side*.48,y+2.18,z-.105,.11,.19,.035,[.66,.68,.66]);}
+// Raised hand grips a square, stepped diamond pickaxe.
+box(x+.57,y+1.30,z-.27,.26,.23,.43,skin);let tool=vertices.length,tx=x+.69,ty=y+1.48,tz=z-.38;
+for(let i=0;i<8;i++)box(tx,ty+i*.13,tz,.135,.13,.135,i%2?[.44,.27,.12]:[.61,.39,.18]);
+const dark=[.035,.20,.18],turquoise=[.09,.77,.68];
+for(let [dx,dy] of [[-.52,.88],[-.39,1.01],[-.26,1.14],[-.13,1.14],[0,1.14],[.13,1.14],[.26,1.01],[.39,.88],[.52,.75]]){box(tx+dx,ty+dy,tz,.19,.19,.18,dark);box(tx+dx,ty+dy+.025,tz-.101,.13,.12,.035,turquoise);}
+for(let k=tool;k<vertices.length;k+=12){let dx=vertices[k]-tx,dy=vertices[k+1]-ty,co=Math.cos(-.38),si=Math.sin(-.38),nx=vertices[k+3],ny=vertices[k+4];vertices[k]=tx+dx*co-dy*si;vertices[k+1]=ty+dx*si+dy*co;vertices[k+3]=nx*co-ny*si;vertices[k+4]=nx*si+ny*co;}
+let yaw=o.modelPreview?0:o.x<0?.3:-.3,co=Math.cos(yaw),si=Math.sin(yaw);for(let k=start;k<vertices.length;k+=12){let dx=vertices[k]-x,dz=vertices[k+2]-z,nx=vertices[k+3],nz=vertices[k+5];vertices[k]=x+1.08*(dx*co+dz*si);vertices[k+1]=y+(vertices[k+1]-y)*1.08;vertices[k+2]=z+1.08*(dz*co-dx*si);vertices[k+3]=nx*co+nz*si;vertices[k+5]=nz*co-nx*si;}softBuilding=true;}
+
+function seatedHero(o){softBuilding=false;buildingBiome=0;let start=vertices.length;
+const skin=[.88,.66,.47],skinLight=[.94,.73,.53],hair=[.43,.30,.15],hairLight=[.63,.45,.24],beard=[.40,.27,.15],shirt=[.075,.07,.08],pants=[.105,.10,.12],frame=[.07,.075,.065],silver=[.72,.75,.73];
+function b(x,y,z,w,h,d,c){box(x,y,z,w,h,d,c);}
+function limb(a,end,w,d,c){let base=vertices.length,dx=end[0]-a[0],dy=end[1]-a[1],dz=end[2]-a[2],len=Math.hypot(dx,dy,dz),up=[dx/len,dy/len,dz/len],right=norm(cross(Math.abs(up[2])<.9?[0,0,1]:[1,0,0],up)),forward=cross(right,up);b(0,0,0,w,len,d,c);for(let i=base;i<vertices.length;i+=12){let x=vertices[i],y=vertices[i+1],z=vertices[i+2],nx=vertices[i+3],ny=vertices[i+4],nz=vertices[i+5];for(let j=0;j<3;j++){vertices[i+j]=a[j]+right[j]*x+up[j]*y+forward[j]*z;vertices[i+3+j]=right[j]*nx+up[j]*ny+forward[j]*nz;}}}
+// Seated on the ground, knees bent and spread as in the reference.
+b(0,.39,.09,.87,.39,.60,pants);
+for(let side of [-1,1]){limb([side*.21,.54,.04],[side*.67,.65,-.67],.43,.44,pants);limb([side*.67,.65,-.67],[side*.82,.14,-.27],.36,.38,pants);b(side*.83,.015,-.41,.43,.20,.63,[.085,.08,.075]);b(side*.67,.65,-.72,.34,.12,.28,[.13,.12,.145]);}
+b(0,.69,.035,.94,.79,.57,shirt);b(0,1.46,.025,.29,.15,.29,skin);
+// Short light-brown hair swept upward, narrow beard and black rectangular glasses.
+b(0,1.58,.015,.73,.65,.65,skin);b(0,2.13,.04,.77,.13,.69,hair);b(0,1.99,.29,.76,.22,.12,hair);
+for(let side of [-1,1]){b(side*.335,1.96,.07,.10,.27,.39,hair);b(side*.39,1.79,.02,.10,.21,.18,skin);b(side*.315,1.62,-.302,.115,.20,.075,beard);b(side*.22,1.595,-.32,.16,.08,.06,beard);}
+b(0,1.57,-.31,.44,.10,.10,beard);b(0,1.735,-.332,.31,.045,.035,beard);b(0,1.69,-.345,.24,.055,.029,[.53,.25,.19]);b(0,1.815,-.35,.105,.15,.12,skinLight);
+for(let i=0;i<5;i++){b(-.28+i*.135,2.22,-.045,.14,.12+(4-i)*.025,.48,i%2?hair:hairLight);}b(-.19,2.33,-.12,.17,.10,.29,hairLight);
+for(let side of [-1,1]){let ex=side*.18;b(ex,2.045,-.32,.27,.035,.035,hair);b(ex,1.92,-.323,.23,.105,.025,[.94,.91,.85]);b(ex+side*.015,1.938,-.34,.067,.078,.025,[.15,.18,.13]);b(ex,2.025,-.37,.32,.027,.035,frame);b(ex,1.85,-.37,.32,.027,.035,frame);for(let edge of [-1,1])b(ex+edge*.148,1.87,-.37,.027,.17,.035,frame);b(side*.36,1.975,-.15,.027,.028,.43,frame);}
+b(0,1.985,-.37,.09,.026,.035,frame);
+// Silver chain resting on the shirt, with separate alternating links.
+for(let i=0;i<23;i++){let t=i/22,x=(t-.5)*.49,y=1.43-.29*Math.sin(Math.PI*t),z=-.273-.035*Math.sin(Math.PI*t);b(x,y,z,.035,.045,.027,i%2?silver:[.91,.92,.89]);}b(0,1.09,-.315,.045,.07,.032,silver);
+// Left arm raised to the bottle; the other arm rests across a bent knee.
+b(-.57,1.16,.01,.30,.32,.40,shirt);limb([-.59,1.19,-.02],[-.89,.94,-.39],.27,.28,skin);limb([-.89,.94,-.39],[-.89,1.61,-.51],.23,.25,skinLight);b(-.87,1.59,-.57,.29,.21,.25,skin);
+b(.57,1.16,.01,.31,.32,.40,shirt);limb([.60,1.17,-.02],[.82,.81,-.43],.29,.29,skin);limb([.82,.81,-.43],[.19,.47,-.82],.24,.25,skinLight);b(.15,.36,-.84,.25,.24,.18,skin);
+// Amber square bottle tipped toward the mouth, with an explicit pixel-letter label.
+let bottle=vertices.length,amber=[.90,.43,.055],glass=[1,.66,.15],shine=[1,.84,.49];
+b(0,0,0,.39,.67,.34,amber);b(0,.025,0,.43,.09,.38,glass);b(0,.62,0,.34,.11,.31,glass);b(0,.71,0,.20,.29,.20,glass);b(0,.975,0,.24,.055,.24,shine);
+b(-.17,.09,-.18,.035,.50,.025,shine);b(.14,.11,-.18,.035,.45,.025,glass);b(0,.77,-.107,.11,.033,.02,shine);b(0,.87,-.107,.11,.033,.02,shine);
+b(0,.12,-.185,.345,.48,.023,[.93,.84,.62]);
+const glyphs=['111101101101101','101101111101101','110101110101110','111101101101111'];
+for(let letter=0;letter<4;letter++)for(let row=0;row<5;row++)for(let col=0;col<3;col++)if(glyphs[letter][row*3+col]==='1')b((row-2)*.043,.56-(letter*4+col)*.028,-.204,.037,.026,.015,[.12,.12,.095]);
+for(let i=bottle;i<vertices.length;i+=12){let x=vertices[i],y=vertices[i+1],nx=vertices[i+3],ny=vertices[i+4],co=Math.cos(-1.22),si=Math.sin(-1.22);vertices[i]=-1.13+x*co-y*si;vertices[i+1]=1.48+x*si+y*co;vertices[i+2]-=.51;vertices[i+3]=nx*co-ny*si;vertices[i+4]=nx*si+ny*co;}
+// Place the same model on a small side platform, facing the approaching rider.
+let x=o.x,y=o.y+.04,z=o.z-3.2,yaw=o.x<0?.25:-.25,co=Math.cos(yaw),si=Math.sin(yaw);
+for(let k=start;k<vertices.length;k+=12){let dx=vertices[k],dz=vertices[k+2],nx=vertices[k+3],nz=vertices[k+5];vertices[k]=x+1.08*(dx*co+dz*si);vertices[k+1]=y+1.08*vertices[k+1];vertices[k+2]=z+1.08*(dz*co-dx*si);vertices[k+3]=nx*co+nz*si;vertices[k+5]=nz*co-nx*si;}
+softBuilding=true;sceneryLowDetail=true;buildingBiome=o.biome??0;box(x,y-.28,z,3.4,.28,3.15,C.stone,C.grass);sceneryLowDetail=false;}
+
+function shamanHero(o){softBuilding=false;buildingBiome=0;let start=vertices.length;
+const skin=[.79,.57,.39],skinLight=[.88,.66,.47],beard=[.62,.55,.42],beardLight=[.78,.72,.58],robe=[.37,.23,.12],robeLight=[.55,.36,.19],fur=[.65,.47,.27],furLight=[.80,.64,.41],bear=[.48,.29,.12],bearLight=[.63,.40,.19],dark=[.12,.09,.055],gold=[.76,.53,.22],red=[.49,.18,.09];
+function b(x,y,z,w,h,d,c){box(x,y,z,w,h,d,c);}
+function limb(a,end,w,d,c){let base=vertices.length,dx=end[0]-a[0],dy=end[1]-a[1],dz=end[2]-a[2],len=Math.hypot(dx,dy,dz),up=[dx/len,dy/len,dz/len],right=norm(cross(Math.abs(up[2])<.9?[0,0,1]:[1,0,0],up)),forward=cross(right,up);b(0,0,0,w,len,d,c);for(let i=base;i<vertices.length;i+=12){let x=vertices[i],y=vertices[i+1],z=vertices[i+2],nx=vertices[i+3],ny=vertices[i+4],nz=vertices[i+5];for(let j=0;j<3;j++){vertices[i+j]=a[j]+right[j]*x+up[j]*y+forward[j]*z;vertices[i+3+j]=right[j]*nx+up[j]*ny+forward[j]*nz;}}}
+function disc(x,y,z,r,depth,c){for(let i=0;i<16;i++){let a=i*Math.PI/8,bb=(i+1)*Math.PI/8,p=[x+r*Math.cos(a),y+r*Math.sin(a),z],q=[x+r*Math.cos(bb),y+r*Math.sin(bb),z];face([x,y,z],q,p,[x,y,z],c,[0,0,-1]);face(p,q,[q[0],q[1],z+depth],[p[0],p[1],z+depth],c,[Math.cos((a+bb)/2),Math.sin((a+bb)/2),0]);}}
+function sun(x,y,z,r){disc(x,y,z,r,.055,gold);disc(x,y,z-.007,r*.78,.02,furLight);for(let i=0;i<8;i++){let a=i*Math.PI/4;limb([x+Math.cos(a)*r*.60,y+Math.sin(a)*r*.60,z-.025],[x+Math.cos(a)*r*.87,y+Math.sin(a)*r*.87,z-.025],.023,.025,red);}for(let i=0;i<24;i++){let a=i*.38,rr=r*.04+i*r*.019;b(x+Math.cos(a)*rr,y+Math.sin(a)*rr-.012,z-.035,.027,.027,.018,red);}}
+function feather(x,y,z,len,c){limb([x,y,z],[x-.06,y-len,z-.015],.014,.02,furLight);for(let i=0;i<5;i++){let t=i/5,w=.10*(1-t)+.025;b(x-.025,y-len*t-.10,z,w,.16,.045,i%2?c:beardLight);}}
+// Broad brown bear with four paws, rounded stepped shoulders and a projecting muzzle.
+b(0,.47,.35,1.56,1.0,2.1,bear);b(0,.69,.15,1.70,.69,1.63,bearLight);b(0,1.20,-.16,1.35,.43,1.25,bear);b(0,.71,1.32,.42,.30,.37,bearLight);
+for(let side of [-1,1])for(let front of [-1,1]){let z=front<0?-.41:1.04;b(side*.57,.13,z,.44,.62,.48,bear);b(side*.57,.025,z-.10,.49,.20,.63,dark);for(let toe=0;toe<3;toe++)b(side*.57+(toe-1)*.12,.08,z-.421,.045,.045,.08,[.58,.51,.38]);}
+b(0,1.05,-.87,1.13,.91,1.03,bearLight);b(0,1.18,-1.05,1.24,.61,.77,bear);b(0,1.09,-1.53,.76,.44,.48,[.70,.51,.30]);b(0,1.20,-1.80,.48,.25,.16,dark);b(0,1.325,-1.87,.30,.055,.025,[.25,.23,.18]);b(0,1.035,-1.77,.57,.028,.025,[.20,.13,.075]);
+for(let side of [-1,1]){b(side*.46,1.87,-.81,.32,.30,.30,bearLight);b(side*.46,1.91,-.975,.19,.16,.045,[.28,.17,.085]);b(side*.39,1.60,-1.405,.19,.12,.045,dark);b(side*.39,1.64,-1.43,.052,.04,.025,[.78,.70,.53]);b(side*.40,1.745,-1.36,.28,.09,.11,bear);}
+for(let i=0;i<48;i++){let side=i%2?1:-1,z=-.48+(i%12)*.15,y=.65+Math.floor(i/12)*.16;b(side*(.76+Math.sin(i*2.7)*.035),y,z,.12,.22,.12,i%3?bear:bearLight);}
+// Fur saddle and the rider's straddling legs, wrapped boots and long cloak.
+b(0,1.55,.43,1.09,.12,1.36,robeLight);b(0,1.66,.47,.83,.34,.65,robe);
+for(let side of [-1,1]){limb([side*.31,1.83,.48],[side*.87,1.20,.01],.40,.45,robeLight);limb([side*.87,1.20,.01],[side*.90,.54,-.27],.34,.40,robe);b(side*.90,.44,-.38,.40,.24,.63,dark);for(let i=0;i<4;i++)b(side*.90,.62+i*.115,-.27,.36,.038,.44,fur);b(side*.68,1.12,.65,.24,.92,.72,robe);for(let i=0;i<5;i++)b(side*(.73+i*.035),.92+i*.14,.96,.08,.28,.12,i%2?fur:robeLight);}
+b(0,1.94,.39,.94,.86,.63,robe);b(0,2.80,.37,.31,.16,.30,skin);
+// Bald head, blue eyes, heavy brows and a pointed grey beard.
+b(0,2.94,.37,.69,.66,.62,skin);b(0,3.55,.38,.55,.10,.53,skinLight);b(0,3.60,.39,.37,.055,.39,skinLight);
+for(let side of [-1,1]){b(side*.37,3.07,.35,.10,.25,.19,skin);b(side*.16,3.375,.045,.24,.055,.055,[.33,.23,.13]);b(side*.16,3.26,.04,.18,.11,.025,[.91,.88,.79]);b(side*.16+.012,3.265,.019,.075,.09,.025,[.23,.41,.47]);b(side*.16+.012,3.28,-.001,.032,.06,.02,[.06,.08,.07]);b(side*.29,2.94,.04,.13,.35,.10,beard);}
+b(0,3.10,-.005,.12,.18,.14,skinLight);b(0,3.04,.015,.34,.10,.08,beard);b(0,2.97,-.005,.20,.04,.025,[.29,.17,.12]);
+for(let i=0;i<7;i++){let x=(i-3)*.075,h=.34+.23*(1-Math.abs(i-3)/3);b(x,2.89-h,.04,.095,h,.16,i%2?beardLight:beard);}
+// Layered shoulder fur, rough panels and hanging fringe.
+for(let side of [-1,1]){b(side*.55,2.53,.42,.45,.32,.79,robeLight);for(let i=0;i<9;i++){let t=i/8;b(side*(.39+t*.32),2.72-t*.38,.10+(i%3)*.17,.16,.18,.20,i%2?furLight:fur);}for(let i=0;i<7;i++)b(side*.47,1.96+i*.12,.028,.12,.20,.10,i%2?fur:furLight);}
+limb([-.53,2.64,.35],[-.96,2.36,.03],.43,.42,robeLight);limb([-.96,2.36,.03],[-1.28,2.35,-.18],.29,.31,robe);b(-1.28,2.30,-.20,.25,.25,.26,skin);
+limb([.53,2.64,.36],[.74,2.39,.06],.43,.43,robeLight);limb([.74,2.39,.06],[.35,3.04,-.10],.25,.26,skin);b(.31,3.03,-.12,.24,.25,.24,skinLight);
+for(let side of [-1,1])for(let i=0;i<5;i++)b(side*.58,2.32-i*.12,.08,.085,.24,.10,i%2?furLight:fur);
+// Beaded necklace, central sun medallion and pale feathers.
+for(let i=0;i<28;i++){let t=i/27,x=(t-.5)*.81,y=2.78-.48*Math.sin(Math.PI*t);b(x,y,.025,.056,.075,.067,[fur,red,[.28,.35,.30],gold][i%4]);}sun(0,2.33,-.055,.23);feather(-.14,2.05,.015,.48,beard);feather(.11,2.08,.015,.60,furLight);
+sun(-.61,2.56,-.075,.13);
+// Staff with a branch ring, sun wheel, feathers and wrapped grip.
+limb([-1.38,.10,-.20],[-1.43,3.64,-.20],.105,.12,robeLight);for(let i=0;i<8;i++)b(-1.42,2.08+i*.08,-.20,.14,.035,.15,fur);
+let sx=-1.43,sy=4.10,sz=-.20,r=.43;for(let i=0;i<16;i++){let a=i*Math.PI/8,bb=(i+1)*Math.PI/8;limb([sx+Math.cos(a)*r,sy+Math.sin(a)*r,sz],[sx+Math.cos(bb)*r,sy+Math.sin(bb)*r,sz],.07,.09,robeLight);if(i%2===0)limb([sx+Math.cos(a)*r,sy+Math.sin(a)*r,sz],[sx+Math.cos(a)*r*1.38,sy+Math.sin(a)*r*1.38,sz+.02],.055,.055,robe);}
+sun(sx,sy,sz-.06,.32);for(let i=0;i<4;i++){let x=sx+(i-1.5)*.25,y=sy-.32-Math.abs(i-1.5)*.10;limb([x,y,sz],[x-.025,y-.24,sz],.018,.02,robe);feather(x-.025,y-.24,sz,.38+(i%2)*.20,fur);}
+// Bear's braided collar and smaller matching pendant.
+for(let i=0;i<19;i++){let t=i/18,x=(t-.5)*1.12,y=1.07-.38*Math.sin(Math.PI*t);b(x,y,-1.33,.065,.09,.07,i%2?red:fur);}sun(0,.63,-1.36,.19);
+let scale=.90,x=o.x,y=o.y+.04,z=o.z-4.1,yaw=o.x<0?.2:-.2,co=Math.cos(yaw),si=Math.sin(yaw);for(let k=start;k<vertices.length;k+=12){let dx=vertices[k],dz=vertices[k+2],nx=vertices[k+3],nz=vertices[k+5];vertices[k]=x+scale*(dx*co+dz*si);vertices[k+1]=y+scale*vertices[k+1];vertices[k+2]=z+scale*(dz*co-dx*si);vertices[k+3]=nx*co+nz*si;vertices[k+5]=nz*co-nx*si;}softBuilding=true;sceneryLowDetail=true;buildingBiome=o.biome??0;box(x-.4,y-.28,z,4.7,.28,4.5,C.stone,C.grass);sceneryLowDetail=false;}
+
+function giraffeHero(o){softBuilding=false;buildingBiome=0;let start=vertices.length;
+const hide=[.79,.61,.35],spot=[.42,.25,.10],light=[.92,.78,.52],skin=[.80,.59,.40],khaki=[.61,.53,.39],shirt=[.73,.65,.47],camo=[.42,.37,.24],boot=[.22,.19,.13],leather=[.25,.13,.06],rug=[.42,.16,.10],gold=[.78,.59,.28];
+function b(x,y,z,w,h,d,c){box(x,y,z,w,h,d,c);}
+function limb(a,end,w,d,c,patches=false){let base=vertices.length,dx=end[0]-a[0],dy=end[1]-a[1],dz=end[2]-a[2],len=Math.hypot(dx,dy,dz),up=[dx/len,dy/len,dz/len],right=norm(cross(Math.abs(up[2])<.9?[0,0,1]:[1,0,0],up)),forward=cross(right,up);b(0,0,0,w,len,d,c);if(patches){let rows=Math.max(3,Math.floor(len/.22));for(let i=0;i<rows;i++)for(let side of [-1,1]){let y=(i+.28)*len/rows,h=len/rows*.67;b(side*(w/2+.006),y,(i%2?.13:-.13)*d,.015,h,d*.59,spot);b((i%2?.14:-.14)*w,y,side*(d/2+.006),w*.61,h,.015,spot);}}for(let i=base;i<vertices.length;i+=12){let x=vertices[i],y=vertices[i+1],z=vertices[i+2],nx=vertices[i+3],ny=vertices[i+4],nz=vertices[i+5];for(let j=0;j<3;j++){vertices[i+j]=a[j]+right[j]*x+up[j]*y+forward[j]*z;vertices[i+3+j]=right[j]*nx+up[j]*ny+forward[j]*nz;}}}
+// Four tall legs and split dark hooves.
+for(let side of [-1,1])for(let front of [-1,1]){let z=front<0?-.43:.90;limb([side*.32,1.95,z],[side*.40,.15,z+(front<0?-.12:.12)],.19,.21,hide,true);b(side*.40,.03,z+(front<0?-.15:.11),.26,.15,.32,[.24,.20,.14]);b(side*.40,.045,z+(front<0?-.315:-.055),.018,.12,.02,light);}
+// Long spotted body and haunches.
+b(0,1.78,.25,.91,.69,1.85,hide);b(0,2.08,.12,.81,.45,1.53,hide);
+for(let side of [-1,1])for(let row=0;row<3;row++)for(let col=0;col<7;col++){let z=-.51+col*.25+(row%2)*.045;b(side*.461,1.83+row*.19,z,.018,.14+(col%2)*.02,.16+(row%2)*.025,spot);}
+for(let i=0;i<5;i++)b((i%2?-.15:.13),2.52,-.45+i*.29,.21,.012,.20,spot);
+limb([0,2.15,1.18],[.05,1.26,1.55],.055,.06,spot);b(.05,1.12,1.55,.14,.21,.13,leather);
+// Sloping neck with separate surface patches and a short dark mane.
+const neckA=[0,2.12,-.45],neckB=[0,4.40,-1.11];limb(neckA,neckB,.43,.48,hide,true);
+for(let i=0;i<12;i++){let t=i/11;b(0,2.25+t*2.15,-.20-t*.63,.12,.14,.17,spot);}
+// Giraffe head: long muzzle, large ears, two ossicones and side-facing eyes.
+b(0,4.25,-1.30,.51,.43,.74,hide);b(0,4.20,-1.73,.42,.29,.45,hide);b(0,4.16,-1.965,.36,.19,.10,[.62,.45,.26]);
+for(let side of [-1,1]){b(side*.265,4.43,-1.37,.07,.17,.22,spot);b(side*.302,4.46,-1.405,.024,.10,.10,[.055,.05,.035]);b(side*.32,4.50,-1.42,.014,.025,.026,[.92,.88,.71]);b(side*.145,4.30,-1.92,.06,.055,.06,leather);limb([side*.20,4.59,-1.10],[side*.44,4.83,-1.08],.18,.16,light);limb([side*.20,4.61,-1.19],[side*.39,4.80,-1.17],.09,.025,spot);b(side*.15,4.63,-1.36,.075,.25,.08,hide);b(side*.15,4.85,-1.36,.12,.12,.12,spot);}
+for(let i=0;i<4;i++){b((i%2?1:-1)*.14,4.26+(i%2)*.13,-1.12-i*.18,.12,.11,.015,spot);}
+// Saddle, red woven blanket, fringe and stirrups.
+b(0,2.46,.30,.86,.14,1.21,leather);b(0,2.59,.66,.84,.17,.18,boot);b(0,2.55,-.23,.57,.17,.17,boot);
+for(let side of [-1,1]){b(side*.49,1.94,.27,.055,.57,1.35,rug);for(let edge of [0,1])b(side*.525,1.97+edge*.43,.27,.025,.045,1.34,gold);for(let i=0;i<7;i++){let z=-.26+i*.18;b(side*.53,2.14,z,.03,.13,.10,gold);b(side*.55,2.17,z,.02,.065,.045,rug);b(side*.49,1.80,z,.035,.15,.045,light);}limb([side*.47,2.51,.19],[side*.67,1.65,.17],.035,.04,leather);b(side*.67,1.61,.17,.27,.04,.30,[.47,.45,.37]);}
+// Broad seated rider in a patterned safari shirt, tan trousers and lace-up boots.
+b(0,2.66,.35,.85,.31,.59,khaki);for(let side of [-1,1]){limb([side*.27,2.81,.34],[side*.65,2.28,-.04],.37,.42,khaki);limb([side*.65,2.28,-.04],[side*.66,1.76,-.10],.30,.35,khaki);b(side*.66,1.61,-.19,.34,.29,.52,boot);for(let i=0;i<4;i++)b(side*.66,1.78+i*.06,-.293,.20,.02,.025,[.53,.47,.35]);}
+b(0,2.96,.29,1.03,.73,.60,shirt);b(0,2.90,.29,1.01,.07,.63,leather);b(0,3.65,.29,.30,.15,.28,skin);
+for(let i=0;i<22;i++){let x=((i*7)%11-5)*.084,y=3.0+Math.floor(i/11)*.29+(i%3)*.035;b(x,y,-.021,.12+(i%2)*.03,.10,.023,i%3?camo:khaki);}for(let side of [-1,1]){b(side*.28,3.35,-.035,.22,.21,.04,khaki);b(side*.28,3.53,-.05,.23,.04,.045,camo);}b(0,3.02,-.045,.025,.54,.022,khaki);
+// Bald head, reflective sunglasses and a curled handlebar moustache.
+b(0,3.84,.28,.69,.60,.59,skin);b(0,4.40,.29,.55,.09,.50,[.87,.66,.46]);b(0,4.47,.29,.35,.04,.34,[.90,.70,.50]);
+for(let side of [-1,1]){b(side*.38,3.96,.26,.10,.21,.17,skin);b(side*.18,4.18,-.033,.32,.18,.045,[.18,.20,.18]);b(side*.18,4.28,-.067,.31,.028,.025,[.79,.80,.71]);b(side*.18,4.195,-.06,.22,.08,.023,[.40,.47,.46]);b(side*.36,4.23,.10,.035,.035,.35,[.55,.55,.45]);b(side*.14,4.025,-.05,.23,.075,.07,[.24,.16,.085]);b(side*.29,4.05,-.05,.12,.045,.065,[.24,.16,.085]);b(side*.34,4.08,-.05,.04,.08,.06,[.24,.16,.085]);}b(0,4.25,-.06,.075,.027,.035,[.79,.80,.71]);b(0,4.10,-.071,.11,.14,.13,skin);b(0,3.98,-.027,.20,.025,.02,[.51,.28,.18]);
+// Short sleeves and two hands holding the reins.
+for(let side of [-1,1]){limb([side*.46,3.47,.27],[side*.65,3.24,.13],.34,.38,shirt);limb([side*.65,3.25,.13],[side*.56,3.05,-.10],.28,.29,skin);limb([side*.56,3.05,-.10],[side*.30,3.04,-.40],.22,.23,skin);b(side*.30,3.005,-.44,.22,.16,.21,skin);}
+// Leather bridle and narrow reins running to the rider's hands.
+for(let side of [-1,1]){limb([side*.29,4.60,-1.22],[side*.28,4.18,-1.80],.035,.04,leather);limb([side*.28,4.18,-1.80],[side*.30,3.04,-.44],.026,.03,leather);}b(0,4.22,-1.81,.58,.055,.055,leather);b(0,4.55,-1.11,.58,.055,.06,leather);
+let scale=0.88,x=o.x,y=o.y+.04,z=o.z-4.3,yaw=o.x<0?.3:-.3,co=Math.cos(yaw),si=Math.sin(yaw);for(let k=start;k<vertices.length;k+=12){let dx=vertices[k],dz=vertices[k+2],nx=vertices[k+3],nz=vertices[k+5];vertices[k]=x+scale*(dx*co+dz*si);vertices[k+1]=y+scale*vertices[k+1];vertices[k+2]=z+scale*(dz*co-dx*si);vertices[k+3]=nx*co+nz*si;vertices[k+5]=nz*co-nx*si;}softBuilding=true;sceneryLowDetail=true;buildingBiome=o.biome??0;box(x,y-.28,z,4.2,.28,4.8,C.stone,C.grass);sceneryLowDetail=false;}
+function archerHero(o){softBuilding=false;buildingBiome=0;let start=vertices.length;
+const skin=[.88,.69,.52],skinLight=[.94,.76,.60],hair=[.12,.075,.045],hairLight=[.22,.13,.075],jacket=[.75,.69,.57],cream=[.88,.82,.71],top=[.83,.76,.66],pants=[.69,.64,.53],seam=[.53,.48,.39],wood=[.45,.25,.085],woodLight=[.66,.40,.16],woodDark=[.24,.13,.05];
+function b(x,y,z,w,h,d,c){box(x,y,z,w,h,d,c);}
+function limb(a,end,w,d,c){let base=vertices.length,dx=end[0]-a[0],dy=end[1]-a[1],dz=end[2]-a[2],len=Math.hypot(dx,dy,dz),up=[dx/len,dy/len,dz/len],right=norm(cross(Math.abs(up[2])<.9?[0,0,1]:[1,0,0],up)),forward=cross(right,up);b(0,0,0,w,len,d,c);for(let i=base;i<vertices.length;i+=12){let x=vertices[i],y=vertices[i+1],z=vertices[i+2],nx=vertices[i+3],ny=vertices[i+4],nz=vertices[i+5];for(let j=0;j<3;j++){vertices[i+j]=a[j]+right[j]*x+up[j]*y+forward[j]*z;vertices[i+3+j]=right[j]*nx+up[j]*ny+forward[j]*nz;}}}
+// Wide, stable stance in high-waisted beige trousers.
+limb([-.20,.98,.015],[-.34,.14,.035],.34,.41,pants);limb([.20,.98,.015],[.39,.14,-.11],.34,.41,pants);
+b(-.34,.025,-.04,.37,.15,.57,[.60,.55,.44]);b(.39,.025,-.18,.37,.15,.57,[.60,.55,.44]);b(0,.91,.01,.77,.24,.46,pants);b(0,1.105,-.017,.76,.052,.48,seam);b(0,1.095,-.27,.13,.09,.028,[.70,.69,.61]);b(.035,.91,-.235,.035,.18,.025,seam);
+for(let side of [-1,1]){b(side*.30,.89,-.24,.10,.17,.025,[.63,.58,.47]);b(side*.29,.16,-.18,.018,.58,.018,[.64,.59,.48]);}
+// Fitted shirt under an open, loose cardigan, with pale lapels and hem.
+b(0,1.14,.005,.63,.69,.40,top);b(0,1.80,.015,.28,.18,.27,skin);
+for(let side of [-1,1]){b(side*.34,1.07,.04,.22,.79,.48,jacket);b(side*.23,1.18,-.245,.11,.67,.075,cream);b(side*.36,1.065,-.035,.25,.08,.51,cream);b(side*.38,1.24,-.248,.17,.14,.025,[.69,.63,.52]);}
+b(0,1.79,-.205,.34,.075,.03,cream);
+// Soft square face, dark eyes and shoulder-length irregular locks.
+b(0,1.96,.015,.66,.65,.59,skin);b(0,2.52,.045,.71,.18,.65,hair);b(0,2.13,.295,.75,.49,.15,hair);
+for(let side of [-1,1]){b(side*.34,1.98,.11,.14,.55,.44,hair);b(side*.38,1.68,.16,.17,.38,.38,hair);b(side*.43,1.45,.18,.15,.29,.28,hairLight);b(side*.33,1.49,.24,.19,.32,.28,hair);b(side*.385,2.16,-.15,.12,.33,.15,hairLight);b(side*.32,2.39,-.255,.14,.22,.16,hair);b(side*.42,1.80,-.005,.15,.18,.22,hairLight);}
+b(-.15,2.47,-.235,.26,.13,.15,hairLight);b(.08,2.53,-.23,.20,.10,.16,hair);
+for(let side of [-1,1]){let ex=side*.15+.035;b(ex,2.363,-.29,.19,.033,.03,hair);b(ex,2.26,-.293,.17,.087,.022,[.94,.91,.84]);b(ex+.025,2.266,-.31,.062,.074,.025,[.20,.15,.105]);b(ex,2.335,-.312,.18,.025,.02,hair);}
+b(.055,2.14,-.314,.09,.15,.105,skinLight);b(.025,2.065,-.295,.17,.038,.025,[.61,.32,.27]);b(.02,2.04,-.296,.12,.025,.026,[.72,.43,.34]);
+// Extended bow arm and drawn elbow, with cuffs and gripping fingers.
+limb([.42,1.72,.025],[.93,1.91,-.27],.30,.31,jacket);limb([.93,1.91,-.27],[1.40,1.96,-.38],.26,.27,cream);limb([1.37,1.958,-.37],[1.57,1.97,-.39],.19,.20,skin);b(1.50,1.88,-.39,.18,.21,.23,skinLight);
+limb([-.42,1.73,.02],[-.76,1.99,-.10],.30,.31,jacket);limb([-.76,1.99,-.10],[.015,2.02,-.40],.25,.25,cream);limb([-.025,2.02,-.40],[.18,2.02,-.43],.17,.18,skin);b(.11,1.96,-.47,.17,.14,.17,skinLight);
+// A stepped wooden bow, with the string pulled all the way back to the cheek.
+let bx=1.53,by=1.98,bz=-.41;
+const bowPoints=[[.0,0],[.12,.15],[.12,.30],[.04,.45],[-.05,.60],[-.17,.75],[-.30,.88],[-.40,1.02]];
+for(let side of [-1,1])for(let i=0;i<bowPoints.length-1;i++){let p=bowPoints[i],q=bowPoints[i+1];limb([bx+p[0],by+side*p[1],bz],[bx+q[0],by+side*q[1],bz],.115,.13,i%2?wood:woodLight);b(bx+q[0],by+side*q[1]-.055,bz,.12,.11,.14,i===6?woodDark:wood);}
+b(bx,by-.14,bz,.15,.28,.17,woodDark);
+const nock=[.12,2.02,bz];for(let side of [-1,1])limb([bx-.40,by+side*1.02,bz],nock,.014,.014,[.85,.80,.62]);
+// Arrow shaft, white fletching and a pointed steel head.
+limb(nock,[2.10,2.02,bz],.034,.034,[.67,.53,.30]);b(.23,2.03,bz,.17,.065,.028,[.87,.85,.77]);b(.22,1.94,bz,.18,.065,.028,[.87,.85,.77]);
+let tip=[2.28,2.02,bz],back=[[2.04,2.12,bz],[2.04,2.02,bz-.09],[2.04,1.92,bz],[2.04,2.02,bz+.09]];for(let i=0;i<4;i++){let p=back[i],q=back[(i+1)%4],n=norm(cross(p.map((v,k)=>v-tip[k]),q.map((v,k)=>v-tip[k])));face(tip,p,q,tip,[.77,.79,.75],n);}let scale=1.08,x=o.x,y=o.y+.04,z=o.z-3.4,yaw=o.x<0?.3:-.3,co=Math.cos(yaw),si=Math.sin(yaw);for(let k=start;k<vertices.length;k+=12){let dx=vertices[k],dz=vertices[k+2],nx=vertices[k+3],nz=vertices[k+5];vertices[k]=x+scale*(dx*co+dz*si);vertices[k+1]=y+scale*vertices[k+1];vertices[k+2]=z+scale*(dz*co-dx*si);vertices[k+3]=nx*co+nz*si;vertices[k+5]=nz*co-nx*si;}softBuilding=true;sceneryLowDetail=true;buildingBiome=o.biome??0;box(x,y-.28,z,5.6,.28,3.2,C.stone,C.grass);sceneryLowDetail=false;}
+
+function medicHero(o){softBuilding=false;buildingBiome=0;let start=vertices.length;
+const skin=[.85,.64,.47],skinLight=[.93,.74,.57],hair=[.12,.075,.05],hairLight=[.22,.13,.08],coat=[.83,.75,.70],coatLight=[.93,.86,.81],coatShade=[.70,.62,.58],navy=[.10,.14,.18],mask=[.60,.79,.72],maskLight=[.77,.89,.82],white=[.93,.91,.84],yellow=[.96,.66,.10];
+function b(x,y,z,w,h,d,c){box(x,y,z,w,h,d,c);}
+function limb(a,end,w,d,c){let base=vertices.length,dx=end[0]-a[0],dy=end[1]-a[1],dz=end[2]-a[2],len=Math.hypot(dx,dy,dz),up=[dx/len,dy/len,dz/len],right=norm(cross(Math.abs(up[2])<.9?[0,0,1]:[1,0,0],up)),forward=cross(right,up);b(0,0,0,w,len,d,c);for(let i=base;i<vertices.length;i+=12){let x=vertices[i],y=vertices[i+1],z=vertices[i+2],nx=vertices[i+3],ny=vertices[i+4],nz=vertices[i+5];for(let j=0;j<3;j++){vertices[i+j]=a[j]+right[j]*x+up[j]*y+forward[j]*z;vertices[i+3+j]=right[j]*nx+up[j]*ny+forward[j]*nz;}}}
+// Dark scrubs and shoes visible between the long, open coat panels.
+for(let side of [-1,1]){limb([side*.19,1.17,.02],[side*.21,.13,.025],.29,.37,navy);b(side*.21,.025,-.04,.32,.15,.51,[.12,.11,.105]);}
+b(0,1.16,.025,.66,.86,.43,navy);b(0,2.01,.035,.28,.18,.28,skin);
+b(0,.57,.23,.88,1.40,.15,coat);for(let side of [-1,1]){b(side*.36,.45,.025,.27,1.52,.51,coat);b(side*.28,.68,-.242,.18,.32,.035,coatLight);b(side*.28,.96,-.265,.19,.04,.055,coatShade);b(side*.31,.47,-.25,.25,.055,.03,coatShade);limb([side*.20,2.04,-.23],[side*.32,1.61,-.27],.15,.06,coatLight);}
+for(let i=0;i<6;i++)b(-.36,.63+i*.20,-.26,.045,.045,.025,[.49,.44,.41]);b(.35,1.67,-.255,.16,.17,.028,coatLight);
+// Short, side-parted dark bob with a few warm highlights.
+b(0,2.20,.035,.67,.62,.61,skin);b(0,2.73,.055,.72,.15,.66,hair);b(0,2.83,.075,.49,.055,.50,hair);b(0,2.25,.30,.75,.47,.14,hair);
+for(let side of [-1,1]){b(side*.34,2.16,.15,.13,.57,.43,hair);b(side*.37,2.14,.03,.13,.19,.26,hairLight);b(side*.35,2.49,-.13,.13,.28,.20,hair);b(side*.37,2.39,.075,.09,.16,.12,skin);}
+b(-.17,2.68,-.24,.29,.12,.17,hairLight);b(.02,2.73,-.235,.19,.10,.16,hair);
+for(let side of [-1,1]){let ex=side*.15+.025;b(ex,2.62,-.278,.20,.045,.035,hair);b(ex,2.51,-.283,.17,.095,.026,[.94,.91,.84]);b(ex+.035,2.52,-.30,.068,.078,.024,[.22,.13,.07]);b(ex,2.588,-.305,.18,.022,.023,hair);}
+// Mint medical mask: raised bridge, layered pleats and white ear loops.
+b(0,2.245,-.31,.59,.22,.11,mask);b(0,2.43,-.305,.21,.065,.09,maskLight);b(0,2.24,-.317,.38,.04,.09,maskLight);
+for(let i=0;i<3;i++)b(0,2.29+i*.055,-.374,.52,.014,.015,i%2?maskLight:[.50,.69,.63]);for(let side of [-1,1]){limb([side*.29,2.43,-.30],[side*.38,2.46,.01],.015,.016,white);limb([side*.29,2.27,-.30],[side*.38,2.39,.01],.015,.016,white);}
+// Minecraft-style chicken held against the chest, with hanging yellow feet.
+b(-.075,1.48,-.44,.52,.45,.41,white);b(-.075,1.80,-.44,.39,.18,.31,[.88,.86,.78]);b(.13,1.85,-.46,.40,.39,.39,white);
+for(let side of [-1,1]){b(.13+side*.115,2.075,-.664,.073,.092,.026,[.075,.07,.05]);}
+b(.13,1.95,-.70,.40,.14,.15,yellow);b(.13,1.92,-.778,.32,.025,.018,[.78,.44,.06]);b(.13,1.80,-.59,.12,.16,.11,[.74,.15,.09]);
+b(-.39,1.55,-.48,.14,.26,.30,[.88,.85,.77]);for(let i=0;i<3;i++)b(-.45,1.56+i*.07,-.48,.055,.04,.29,white);b(.23,1.53,-.42,.10,.24,.25,[.88,.85,.77]);
+for(let side of [-1,1]){b(-.075+side*.13,1.22,-.44,.06,.27,.065,yellow);b(-.075+side*.13,1.20,-.52,.16,.045,.24,yellow);}
+// Rolled sleeves and crossed forearms cradling the chicken.
+limb([-.47,1.88,.03],[-.60,1.44,-.18],.29,.32,coat);limb([-.60,1.44,-.18],[-.43,1.43,-.35],.25,.27,coatLight);limb([-.43,1.43,-.35],[.27,1.63,-.69],.19,.21,skinLight);b(.28,1.59,-.69,.25,.15,.18,skin);
+limb([.47,1.88,.03],[.60,1.35,-.14],.29,.32,coat);limb([.60,1.35,-.14],[.43,1.35,-.33],.25,.27,coatLight);limb([.43,1.35,-.33],[-.25,1.38,-.72],.20,.22,skin);b(-.27,1.34,-.73,.23,.14,.18,skinLight);
+// Pale smartwatch strap and dark face, plus a small grey forearm tattoo.
+b(-.12,1.43,-.76,.10,.045,.22,coatLight);b(-.12,1.47,-.76,.13,.025,.15,[.12,.16,.15]);b(-.12,1.50,-.76,.09,.01,.10,[.26,.34,.31]);
+for(let i=0;i<12;i++){let a=i*Math.PI/6;b(.15+Math.cos(a)*.075,1.398+Math.sin(a)*.045,-.59,.025,.025,.014,[.40,.42,.37]);}b(.15,1.41,-.60,.035,.04,.015,[.40,.42,.37]);
+let scale=1.08,x=o.x,y=o.y+.04,z=o.z-3.4,yaw=o.x<0?.25:-.25,co=Math.cos(yaw),si=Math.sin(yaw);for(let k=start;k<vertices.length;k+=12){let dx=vertices[k],dz=vertices[k+2],nx=vertices[k+3],nz=vertices[k+5];vertices[k]=x+scale*(dx*co+dz*si);vertices[k+1]=y+scale*vertices[k+1];vertices[k+2]=z+scale*(dz*co-dx*si);vertices[k+3]=nx*co+nz*si;vertices[k+5]=nz*co-nx*si;}softBuilding=true;sceneryLowDetail=true;buildingBiome=o.biome??0;box(x,y-.28,z,3.2,.28,3.1,C.stone,C.grass);sceneryLowDetail=false;}
+
+function kittensHero(o){softBuilding=false;buildingBiome=0;let start=vertices.length;
+const skin=[.87,.66,.49],skinLight=[.94,.75,.58],hair=[.16,.085,.045],hairLight=[.27,.14,.065],sweater=[.36,.30,.48],rib=[.45,.38,.55],jeans=[.11,.105,.12],seam=[.21,.20,.22],wood=[.45,.25,.10],woodLight=[.62,.37,.15];
+function b(x,y,z,w,h,d,c){box(x,y,z,w,h,d,c);}
+function limb(a,end,w,d,c){let base=vertices.length,dx=end[0]-a[0],dy=end[1]-a[1],dz=end[2]-a[2],len=Math.hypot(dx,dy,dz),up=[dx/len,dy/len,dz/len],right=norm(cross(Math.abs(up[2])<.9?[0,0,1]:[1,0,0],up)),forward=cross(right,up);b(0,0,0,w,len,d,c);for(let i=base;i<vertices.length;i+=12){let x=vertices[i],y=vertices[i+1],z=vertices[i+2],nx=vertices[i+3],ny=vertices[i+4],nz=vertices[i+5];for(let j=0;j<3;j++){vertices[i+j]=a[j]+right[j]*x+up[j]*y+forward[j]*z;vertices[i+3+j]=right[j]*nx+up[j]*ny+forward[j]*nz;}}}
+// Small plank bench and a relaxed seated pose, one knee raised.
+for(let side of [-1,1])for(let front of [-1,1])b(-.35+side*.54,.02,.30+front*.30,.13,.78,.13,wood);for(let i=0;i<3;i++)b(-.35,.76,.03+i*.26,1.30,.12,.23,woodLight);b(-.35,.25,.30,1.15,.10,.10,wood);
+b(-.35,.89,.24,.85,.30,.62,jeans);limb([-.53,1.04,.20],[-.65,.78,-.35],.37,.42,jeans);limb([-.65,.78,-.35],[-.59,.18,-.34],.32,.37,jeans);b(-.59,.06,-.44,.37,.17,.59,[.085,.08,.08]);
+limb([-.15,1.04,.20],[.16,1.20,-.34],.40,.43,jeans);limb([.16,1.20,-.34],[.24,.20,-.54],.32,.38,jeans);b(.24,.065,-.64,.36,.17,.54,[.085,.08,.08]);limb([.31,1.14,-.38],[.38,.29,-.55],.018,.025,seam);
+// Ribbed purple turtleneck and long chestnut hair.
+b(-.36,1.19,.20,.78,.72,.48,sweater);b(-.36,1.17,.20,.80,.08,.50,rib);b(-.36,1.89,.20,.38,.17,.35,rib);b(-.36,2.025,.20,.27,.12,.27,skin);
+for(let i=0;i<12;i++)b(-.70+i*.062,1.27,-.046,.012,.55,.013,rib);
+b(-.36,2.11,.20,.66,.62,.59,skin);b(-.36,2.65,.23,.72,.16,.65,hair);b(-.36,2.79,.25,.47,.055,.49,hair);b(-.36,1.70,.47,.76,1.0,.16,hair);
+for(let side of [-1,1]){b(-.36+side*.35,1.62,.28,.16,1.01,.44,hair);b(-.36+side*.39,1.48,.21,.16,.42,.29,hairLight);b(-.36+side*.34,2.42,-.01,.13,.26,.18,hair);b(-.36+side*.36,2.21,.18,.10,.18,.17,skin);for(let i=0;i<3;i++)b(-.36+side*(.33+i*.025),1.57,.01+i*.09,.025,.66,.04,hairLight);}
+b(-.53,2.65,-.04,.30,.12,.18,hairLight);b(-.26,2.70,-.035,.20,.10,.15,hair);
+for(let side of [-1,1]){let ex=-.36+side*.15+.015;b(ex,2.53,-.096,.18,.034,.027,hair);b(ex,2.43,-.103,.16,.087,.025,[.94,.91,.85]);b(ex+.012,2.44,-.122,.064,.076,.025,[.25,.17,.105]);b(ex,2.50,-.13,.17,.022,.018,hair);}
+b(-.34,2.30,-.13,.09,.14,.10,skinLight);b(-.35,2.20,-.102,.18,.036,.025,[.65,.34,.29]);b(-.35,2.18,-.107,.12,.022,.025,[.75,.44,.36]);
+// Three individual blocky kittens. Their feet, face patches and tails are separate.
+function kitten(x,z,s,kind){let base=vertices.length,fur=kind===0?[.91,.48,.12]:kind===1?[.14,.12,.12]:[.46,.42,.40],stripe=kind===0?[.64,.28,.06]:kind===1?[.23,.20,.20]:[.28,.25,.25],white=[.92,.86,.73],pink=[.83,.49,.45];
+b(x,.18,z,.36,.40,.65,fur);b(x,.38,z-.24,.43,.33,.36,fur);b(x,.43,z-.43,.32,.15,.07,white);b(x,.49,z-.478,.075,.05,.025,pink);b(x,.42,z-.485,.025,.035,.02,[.39,.25,.23]);
+for(let side of [-1,1]){b(x+side*.145,.66,z-.20,.12,.19,.15,fur);b(x+side*.145,.69,z-.284,.06,.10,.02,pink);b(x+side*.12,.57,z-.43,.095,.075,.025,kind===2?[.64,.75,.34]:[.22,.25,.16]);b(x+side*.12,.577,z-.448,.023,.067,.018,[.07,.075,.05]);b(x+side*.205,.465,z-.46,.14,.012,.012,[.67,.61,.52]);for(let front of [-1,1]){b(x+side*.13,.035,z+front*.22,.115,.22,.13,fur);b(x+side*.13,.025,z+front*.22-.025,.13,.08,.19,kind===0?white:[.88,.84,.75]);}}
+b(x,.19,z-.315,.21,.23,.035,white);for(let i=0;i<4;i++){b(x,.24+i*.085,z+.03,.375,.035,.10,stripe);for(let side of [-1,1])b(x+side*.221,.42+i*.067,z-.22,.014,.028,.12,stripe);}limb([x,.32,z+.33],[x+.07,.66,z+.51],.075,.075,fur);limb([x+.07,.66,z+.51],[x+.17,.78,z+.47],.075,.075,stripe);
+if(kind===1){b(x,.52,z-.433,.10,.19,.023,white);b(x-.025,.27,z-.328,.24,.26,.04,white);}for(let k=base;k<vertices.length;k+=12){vertices[k]=x+(vertices[k]-x)*s;vertices[k+1]*=s;vertices[k+2]=z+(vertices[k+2]-z)*s;}}
+kitten(-.84,-.88,1.05,0);kitten(.08,-.51,1.27,1);kitten(.88,-.97,.91,2);
+// Both hands gently rest over the kittens rather than hiding their faces.
+limb([-.81,1.78,.18],[-.97,1.26,-.12],.27,.30,sweater);limb([-.97,1.26,-.12],[-.64,.83,-.47],.22,.24,sweater);limb([-.65,.84,-.46],[-.75,.79,-.67],.18,.19,skinLight);b(-.76,.75,-.70,.23,.10,.23,skin);
+limb([.09,1.77,.18],[.42,1.38,-.04],.27,.29,sweater);limb([.42,1.38,-.04],[.19,1.02,-.26],.21,.23,sweater);limb([.19,1.02,-.26],[.12,.99,-.48],.17,.18,skinLight);b(.12,.95,-.51,.22,.10,.22,skin);
+for(let i=0;i<5;i++){limb([-.91+i*.025,1.27,-.19],[-.60+i*.025,.89,-.48],.008,.012,rib);}
+let scale=1.08,x=o.x,y=o.y+.04,z=o.z-3.8,yaw=o.x<0?.25:-.25,co=Math.cos(yaw),si=Math.sin(yaw);for(let k=start;k<vertices.length;k+=12){let dx=vertices[k],dz=vertices[k+2],nx=vertices[k+3],nz=vertices[k+5];vertices[k]=x+scale*(dx*co+dz*si);vertices[k+1]=y+scale*vertices[k+1];vertices[k+2]=z+scale*(dz*co-dx*si);vertices[k+3]=nx*co+nz*si;vertices[k+5]=nz*co-nx*si;}softBuilding=true;sceneryLowDetail=true;buildingBiome=o.biome??0;box(x,y-.28,z,4.2,.28,4.2,C.stone,C.grass);sceneryLowDetail=false;}
+
+function laptopHero(o){softBuilding=false;buildingBiome=0;let start=vertices.length;
+const skin=[.88,.69,.54],skinLight=[.95,.77,.62],hair=[.12,.075,.05],hairLight=[.25,.15,.09],shirt=[.045,.045,.055],jeans=[.14,.15,.18],chair=[.18,.19,.23],wood=[.51,.34,.21],metal=[.38,.40,.43];
+function b(x,y,z,w,h,d,c){box(x,y,z,w,h,d,c);}
+function limb(a,end,w,d,c){let base=vertices.length,dx=end[0]-a[0],dy=end[1]-a[1],dz=end[2]-a[2],len=Math.hypot(dx,dy,dz),up=[dx/len,dy/len,dz/len],right=norm(cross(Math.abs(up[2])<.9?[0,0,1]:[1,0,0],up)),forward=cross(right,up);b(0,0,0,w,len,d,c);for(let i=base;i<vertices.length;i+=12){let x=vertices[i],y=vertices[i+1],z=vertices[i+2],nx=vertices[i+3],ny=vertices[i+4],nz=vertices[i+5];for(let j=0;j<3;j++){vertices[i+j]=a[j]+right[j]*x+up[j]*y+forward[j]*z;vertices[i+3+j]=right[j]*nx+up[j]*ny+forward[j]*nz;}}}
+// A simple chair, relaxed seated legs and dark trainers.
+b(-.22,.72,.28,1.02,.12,.75,chair);b(-.22,.86,.65,1.0,1.10,.12,chair);for(let side of [-1,1])for(let front of [-1,1])b(-.22+side*.41,.025,.28+front*.28,.08,.72,.08,metal);
+b(-.22,.86,.23,.79,.27,.54,jeans);for(let side of [-1,1]){limb([-.22+side*.20,1.02,.17],[-.22+side*.24,.80,-.28],.31,.37,jeans);limb([-.22+side*.24,.80,-.28],[-.22+side*.24,.14,-.27],.28,.32,jeans);b(-.22+side*.24,.035,-.37,.32,.16,.53,[.08,.08,.085]);b(-.22+side*.24,.036,-.38,.33,.045,.54,[.69,.67,.62]);}
+// Black T-shirt, pale face and a long, softly stepped side-parted bob.
+b(-.22,1.14,.20,.82,.75,.49,shirt);b(-.22,1.86,.20,.30,.15,.29,skin);b(-.22,1.96,.205,.65,.63,.59,skin);b(-.22,2.52,.23,.72,.17,.65,hair);b(-.22,2.66,.25,.47,.055,.50,hair);b(-.22,1.92,.48,.75,.65,.15,hair);
+for(let side of [-1,1]){b(-.22+side*.34,1.90,.27,.14,.67,.43,hair);b(-.22+side*.38,1.82,.20,.14,.21,.29,hairLight);b(-.22+side*.32,2.37,-.025,.12,.27,.17,hair);b(-.22+side*.34,2.12,.19,.10,.18,.16,skin);}
+b(-.39,2.51,-.04,.28,.13,.16,hairLight);b(-.15,2.57,-.045,.20,.10,.16,hair);b(.04,2.28,-.04,.12,.27,.17,hairLight);
+for(let side of [-1,1]){let ex=-.22+side*.15+.018;b(ex,2.40,-.095,.18,.033,.027,hair);b(ex,2.30,-.10,.16,.087,.025,[.94,.91,.85]);b(ex+.025,2.307,-.12,.065,.075,.023,[.27,.20,.13]);b(ex,2.37,-.128,.17,.021,.018,hair);}
+b(-.19,2.17,-.135,.095,.15,.13,skinLight);b(-.20,2.08,-.103,.18,.037,.026,[.64,.35,.30]);b(-.20,2.06,-.107,.12,.025,.026,[.76,.46,.39]);
+// The supplied white 'Egirl Time' wording, drawn as physical pixel lettering.
+// Gothic-inspired capitals and small serifs keep the print visible in the GLB too.
+const glyph={E:['11111','11000','11000','11110','11000','11000','11111'],g:['00000','01111','11011','11011','01111','00011','11110'],i:['010','000','110','010','010','010','111'],r:['0000','1101','1110','1100','1100','1100','1110'],l:['110','010','010','010','010','010','111'],T:['11111','10101','00100','00100','00100','00100','01110'],m:['00000','11010','11111','10101','10101','10101','10101'],e:['00000','01110','11011','11110','11000','11001','01110']};
+let text='Egirl Time',width=[...text].reduce((n,c)=>n+(c===' '?3:glyph[c][0].length+1),0)-1,px=.0125,left=-.22-width*px/2;
+let cursor=0;for(let ch of text){if(ch===' '){cursor+=3;continue;}let rows=glyph[ch];for(let row=0;row<7;row++)for(let col=0;col<rows[row].length;col++)if(rows[row][col]==='1')b(-.22+width*px/2-(cursor+col)*px,1.73+(6-row)*px,-.052,px*.92,px*.92,.012,[.94,.94,.90]);cursor+=rows[0].length+1;}
+// Desk, legs and an open laptop offset slightly so the shirt print stays clear.
+b(.22,1.10,-.46,1.95,.09,.96,wood);for(let side of [-1,1])for(let front of [-1,1])b(.22+side*.86,.025,-.46+front*.37,.075,1.08,.075,metal);
+let laptop=vertices.length,lx=.46,lz=-.47;b(lx,1.20,lz,.80,.045,.55,[.16,.17,.20]);b(lx,1.232,lz+.045,.70,.012,.34,[.08,.09,.11]);for(let row=0;row<4;row++)for(let col=0;col<11;col++)b(lx+(col-5)*.056,1.246,lz-.075+row*.055,.043,.01,.036,[.45,.46,.48]);b(lx,1.246,lz+.215,.25,.009,.08,[.30,.32,.35]);
+b(lx,1.23,lz-.25,.80,.49,.055,[.11,.12,.15]);b(lx,1.275,lz-.216,.70,.40,.012,[.07,.15,.20]);for(let row=0;row<6;row++){b(lx-.12+(row%2)*.04,1.31+row*.052,lz-.205,.29+(row%3)*.07,.013,.008,row%2?[.45,.76,.69]:[.67,.70,.86]);}b(lx,1.45,lz-.284,.12,.09,.016,[.62,.50,.70]);
+for(let k=laptop;k<vertices.length;k+=12){let dx=vertices[k]-lx,dz=vertices[k+2]-lz,nx=vertices[k+3],nz=vertices[k+5],co=Math.cos(-.25),si=Math.sin(-.25);vertices[k]=lx+dx*co+dz*si;vertices[k+2]=lz+dz*co-dx*si;vertices[k+3]=nx*co+nz*si;vertices[k+5]=nz*co-nx*si;}
+// Forearms reach over the desk to the keyboard.
+for(let side of [-1,1]){let sx=-.22+side*.49;limb([sx,1.72,.19],[sx+side*.05,1.45,-.04],.26,.29,shirt);limb([sx+side*.05,1.45,-.04],[.42+side*.19,1.29,-.27],.20,.21,skinLight);b(.42+side*.19,1.26,-.29,.19,.09,.20,skin);}
+// Coffee cup beside the computer.
+b(-.48,1.20,-.61,.17,.23,.17,[.70,.57,.76]);b(-.48,1.43,-.61,.14,.012,.14,[.24,.15,.10]);b(-.60,1.26,-.61,.07,.11,.08,[.70,.57,.76]);
+let scale=1.08,x=o.x,y=o.y+.04,z=o.z-3.8,yaw=o.x<0?.25:-.25,co=Math.cos(yaw),si=Math.sin(yaw);for(let k=start;k<vertices.length;k+=12){let dx=vertices[k],dz=vertices[k+2],nx=vertices[k+3],nz=vertices[k+5];vertices[k]=x+scale*(dx*co+dz*si);vertices[k+1]=y+scale*vertices[k+1];vertices[k+2]=z+scale*(dz*co-dx*si);vertices[k+3]=nx*co+nz*si;vertices[k+5]=nz*co-nx*si;}softBuilding=true;sceneryLowDetail=true;buildingBiome=o.biome??0;box(x,y-.28,z,4.0,.28,3.8,C.stone,C.grass);sceneryLowDetail=false;}
+
+function photoWomanHero(o){softBuilding=false;buildingBiome=0;let start=vertices.length;const male=false;
+const skin=male?[.79,.59,.43]:[.88,.68,.53],skinLight=male?[.87,.67,.49]:[.95,.76,.61],dark=[.055,.052,.06],hair=male?[.16,.11,.07]:[.22,.14,.08],blonde=[.68,.56,.34],blondeLight=[.82,.70,.47],stubble=[.29,.21,.13];
+function b(x,y,z,w,h,d,c){box(x,y,z,w,h,d,c);}
+function limb(a,end,w,d,c){let base=vertices.length,dx=end[0]-a[0],dy=end[1]-a[1],dz=end[2]-a[2],len=Math.hypot(dx,dy,dz),up=[dx/len,dy/len,dz/len],right=norm(cross(Math.abs(up[2])<.9?[0,0,1]:[1,0,0],up)),forward=cross(right,up);b(0,0,0,w,len,d,c);for(let i=base;i<vertices.length;i+=12){let x=vertices[i],y=vertices[i+1],z=vertices[i+2],nx=vertices[i+3],ny=vertices[i+4],nz=vertices[i+5];for(let j=0;j<3;j++){vertices[i+j]=a[j]+right[j]*x+up[j]*y+forward[j]*z;vertices[i+3+j]=right[j]*nx+up[j]*ny+forward[j]*nz;}}}
+// Full-length black trousers and simple dark shoes.
+for(let side of [-1,1]){limb([side*.21,1.14,.015],[side*.26,.14,.015],male?.34:.32,.40,dark);b(side*.26,.025,-.065,.36,.15,.57,[.085,.08,.08]);b(side*.26,.026,-.07,.37,.025,.58,[.22,.21,.20]);}b(0,1.03,.015,male?.88:.81,.17,.48,dark);b(0,1.175,-.245,.23,.04,.025,[.20,.19,.20]);
+let headY=male?2.29:2.08,headW=male?.71:.67;
+if(male){
+// Bare torso and restrained pixel body hair, as visible in both references.
+b(0,1.20,.015,.94,.89,.54,skin);b(0,2.07,.015,.86,.10,.50,skin);b(0,2.17,.02,.31,.16,.30,skin);
+for(let i=0;i<58;i++){let x=Math.sin(i*12.98)*.34,y=1.79+Math.cos(i*4.71)*.20;if(Math.abs(x)<.30||y>1.91)b(x,y,-.261,.013,.024,.014,stubble);}for(let i=0;i<13;i++)b(Math.sin(i*6.28/7)*.055,1.22+i*.035,-.263,.012,.024,.012,stubble);b(0,1.41,-.264,.034,.045,.015,[.49,.34,.23]);
+}else{
+// Black cropped sports top over the exposed midriff, with broad shoulder straps.
+b(0,1.20,.015,.76,.30,.45,skin);b(0,1.48,.015,.87,.40,.51,dark);b(0,1.47,.015,.88,.06,.52,[.11,.105,.12]);for(let side of [-1,1])b(side*.30,1.80,.025,.18,.19,.44,dark);b(0,1.89,.02,.28,.14,.28,skin);b(0,1.29,-.218,.026,.032,.012,[.61,.42,.31]);}
+// One face reconstructed per person, combining the two reference images.
+b(0,headY,.025,headW,.65,.62,skin);b(0,headY+.58,.025,headW+.035,.14,.68,male?hair:blonde);b(0,headY+.70,.055,headW-.18,.055,.49,male?hair:blondeLight);
+if(male){b(0,headY+.22,.31,.73,.40,.13,hair);for(let side of [-1,1]){b(side*.345,headY+.26,.12,.08,.31,.37,hair);b(side*.29,headY+.015,-.27,.13,.18,.075,stubble);}b(0,headY-.015,-.27,.48,.10,.10,stubble);b(0,headY+.155,-.294,.29,.045,.025,stubble);}
+else{b(0,headY-.43,.31,.77,1.04,.16,hair);for(let side of [-1,1]){b(side*.35,headY-.28,.17,.15,.91,.44,hair);b(side*.31,headY+.29,-.19,.12,.35,.17,blonde);b(side*.35,headY-.20,-.02,.08,.65,.13,blonde);b(side*.38,headY-.30,.12,.07,.61,.11,blondeLight);}b(-.14,headY+.61,-.23,.29,.10,.15,blondeLight);b(.13,headY+.63,-.23,.25,.07,.15,blonde);}
+for(let side of [-1,1]){let ex=side*.16;b(side*(headW/2+.03),headY+.20,.02,.09,.21,.17,skin);b(ex,headY+.48,-.292,.21,.041,.03,male?stubble:[.23,.16,.10]);b(ex,headY+.37,-.294,.17,.092,.025,[.93,.89,.81]);b(ex,headY+.38,-.314,.066,.079,.023,male?[.27,.28,.21]:[.37,.29,.18]);b(ex,headY+.445,-.315,.17,.023,.02,hair);}
+b(0,headY+.22,-.32,.11,.16,.12,skinLight);b(0,headY+.11,-.297,.20,.038,.027,male?[.47,.27,.20]:[.62,.33,.28]);b(0,headY+.085,-.301,.14,.025,.027,male?[.57,.34,.26]:[.76,.43,.36]);
+if(male){
+// Raised elbows and hands resting behind the head.
+for(let side of [-1,1]){limb([side*.49,2.02,.03],[side*1.03,2.69,.035],.32,.34,skin);limb([side*1.03,2.69,.035],[side*.29,2.94,.37],.27,.28,skinLight);b(side*.25,2.86,.36,.23,.18,.25,skin);}
+// Red and violet-blue paint under the arms, matching the second photo.
+for(let side of [-1,1]){let paint=side>0?[.68,.16,.13]:[.24,.19,.48];b(side*.445,1.96,-.275,.18,.25,.017,paint);limb([side*.51,2.08,-.14],[side*.66,2.27,-.14],.17,.026,paint);for(let i=0;i<7;i++)b(side*(.40+(i%3)*.035),1.96+(i%4)*.06,-.285,.035,.075,.016,paint);}
+}else{
+// Hands near the nape, elbows raised as in the seated reference.
+for(let side of [-1,1]){limb([side*.43,1.84,.045],[side*.82,2.27,-.14],.27,.29,skin);limb([side*.82,2.27,-.14],[side*.29,2.29,.21],.23,.25,skinLight);b(side*.28,2.22,.22,.21,.18,.24,skin);}}
+let scale=1.08,x=o.x,y=o.y+.04,z=o.z-3.8,yaw=o.x<0?.25:-.25,co=Math.cos(yaw),si=Math.sin(yaw);for(let k=start;k<vertices.length;k+=12){let dx=vertices[k],dz=vertices[k+2],nx=vertices[k+3],nz=vertices[k+5];vertices[k]=x+scale*(dx*co+dz*si);vertices[k+1]=y+scale*vertices[k+1];vertices[k+2]=z+scale*(dz*co-dx*si);vertices[k+3]=nx*co+nz*si;vertices[k+5]=nz*co-nx*si;}softBuilding=true;sceneryLowDetail=true;buildingBiome=o.biome??0;box(x,y-.28,z,3.8,.28,3.2,C.stone,C.grass);sceneryLowDetail=false;}
+function photoManHero(o){softBuilding=false;buildingBiome=0;let start=vertices.length;const male=true;
+const skin=male?[.79,.59,.43]:[.88,.68,.53],skinLight=male?[.87,.67,.49]:[.95,.76,.61],dark=[.055,.052,.06],hair=male?[.16,.11,.07]:[.22,.14,.08],blonde=[.68,.56,.34],blondeLight=[.82,.70,.47],stubble=[.29,.21,.13];
+function b(x,y,z,w,h,d,c){box(x,y,z,w,h,d,c);}
+function limb(a,end,w,d,c){let base=vertices.length,dx=end[0]-a[0],dy=end[1]-a[1],dz=end[2]-a[2],len=Math.hypot(dx,dy,dz),up=[dx/len,dy/len,dz/len],right=norm(cross(Math.abs(up[2])<.9?[0,0,1]:[1,0,0],up)),forward=cross(right,up);b(0,0,0,w,len,d,c);for(let i=base;i<vertices.length;i+=12){let x=vertices[i],y=vertices[i+1],z=vertices[i+2],nx=vertices[i+3],ny=vertices[i+4],nz=vertices[i+5];for(let j=0;j<3;j++){vertices[i+j]=a[j]+right[j]*x+up[j]*y+forward[j]*z;vertices[i+3+j]=right[j]*nx+up[j]*ny+forward[j]*nz;}}}
+// Full-length black trousers and simple dark shoes.
+for(let side of [-1,1]){limb([side*.21,1.14,.015],[side*.26,.14,.015],male?.34:.32,.40,dark);b(side*.26,.025,-.065,.36,.15,.57,[.085,.08,.08]);b(side*.26,.026,-.07,.37,.025,.58,[.22,.21,.20]);}b(0,1.03,.015,male?.88:.81,.17,.48,dark);b(0,1.175,-.245,.23,.04,.025,[.20,.19,.20]);
+let headY=male?2.29:2.08,headW=male?.71:.67;
+if(male){
+// Bare torso and restrained pixel body hair, as visible in both references.
+b(0,1.20,.015,.94,.89,.54,skin);b(0,2.07,.015,.86,.10,.50,skin);b(0,2.17,.02,.31,.16,.30,skin);
+for(let i=0;i<58;i++){let x=Math.sin(i*12.98)*.34,y=1.79+Math.cos(i*4.71)*.20;if(Math.abs(x)<.30||y>1.91)b(x,y,-.261,.013,.024,.014,stubble);}for(let i=0;i<13;i++)b(Math.sin(i*6.28/7)*.055,1.22+i*.035,-.263,.012,.024,.012,stubble);b(0,1.41,-.264,.034,.045,.015,[.49,.34,.23]);
+}else{
+// Black cropped sports top over the exposed midriff, with broad shoulder straps.
+b(0,1.20,.015,.76,.30,.45,skin);b(0,1.48,.015,.87,.40,.51,dark);b(0,1.47,.015,.88,.06,.52,[.11,.105,.12]);for(let side of [-1,1])b(side*.30,1.80,.025,.18,.19,.44,dark);b(0,1.89,.02,.28,.14,.28,skin);b(0,1.29,-.218,.026,.032,.012,[.61,.42,.31]);}
+// One face reconstructed per person, combining the two reference images.
+b(0,headY,.025,headW,.65,.62,skin);b(0,headY+.58,.025,headW+.035,.14,.68,male?hair:blonde);b(0,headY+.70,.055,headW-.18,.055,.49,male?hair:blondeLight);
+if(male){b(0,headY+.22,.31,.73,.40,.13,hair);for(let side of [-1,1]){b(side*.345,headY+.26,.12,.08,.31,.37,hair);b(side*.29,headY+.015,-.27,.13,.18,.075,stubble);}b(0,headY-.015,-.27,.48,.10,.10,stubble);b(0,headY+.155,-.294,.29,.045,.025,stubble);}
+else{b(0,headY-.43,.31,.77,1.04,.16,hair);for(let side of [-1,1]){b(side*.35,headY-.28,.17,.15,.91,.44,hair);b(side*.31,headY+.29,-.19,.12,.35,.17,blonde);b(side*.35,headY-.20,-.02,.08,.65,.13,blonde);b(side*.38,headY-.30,.12,.07,.61,.11,blondeLight);}b(-.14,headY+.61,-.23,.29,.10,.15,blondeLight);b(.13,headY+.63,-.23,.25,.07,.15,blonde);}
+for(let side of [-1,1]){let ex=side*.16;b(side*(headW/2+.03),headY+.20,.02,.09,.21,.17,skin);b(ex,headY+.48,-.292,.21,.041,.03,male?stubble:[.23,.16,.10]);b(ex,headY+.37,-.294,.17,.092,.025,[.93,.89,.81]);b(ex,headY+.38,-.314,.066,.079,.023,male?[.27,.28,.21]:[.37,.29,.18]);b(ex,headY+.445,-.315,.17,.023,.02,hair);}
+b(0,headY+.22,-.32,.11,.16,.12,skinLight);b(0,headY+.11,-.297,.20,.038,.027,male?[.47,.27,.20]:[.62,.33,.28]);b(0,headY+.085,-.301,.14,.025,.027,male?[.57,.34,.26]:[.76,.43,.36]);
+if(male){
+// Raised elbows and hands resting behind the head.
+for(let side of [-1,1]){limb([side*.49,2.02,.03],[side*1.03,2.69,.035],.32,.34,skin);limb([side*1.03,2.69,.035],[side*.29,2.94,.37],.27,.28,skinLight);b(side*.25,2.86,.36,.23,.18,.25,skin);}
+// Red and violet-blue paint under the arms, matching the second photo.
+for(let side of [-1,1]){let paint=side>0?[.68,.16,.13]:[.24,.19,.48];b(side*.445,1.96,-.275,.18,.25,.017,paint);limb([side*.51,2.08,-.14],[side*.66,2.27,-.14],.17,.026,paint);for(let i=0;i<7;i++)b(side*(.40+(i%3)*.035),1.96+(i%4)*.06,-.285,.035,.075,.016,paint);}
+}else{
+// Hands near the nape, elbows raised as in the seated reference.
+for(let side of [-1,1]){limb([side*.43,1.84,.045],[side*.82,2.27,-.14],.27,.29,skin);limb([side*.82,2.27,-.14],[side*.29,2.29,.21],.23,.25,skinLight);b(side*.28,2.22,.22,.21,.18,.24,skin);}}
+let scale=1.08,x=o.x,y=o.y+.04,z=o.z-3.8,yaw=o.x<0?.25:-.25,co=Math.cos(yaw),si=Math.sin(yaw);for(let k=start;k<vertices.length;k+=12){let dx=vertices[k],dz=vertices[k+2],nx=vertices[k+3],nz=vertices[k+5];vertices[k]=x+scale*(dx*co+dz*si);vertices[k+1]=y+scale*vertices[k+1];vertices[k+2]=z+scale*(dz*co-dx*si);vertices[k+3]=nx*co+nz*si;vertices[k+5]=nz*co-nx*si;}softBuilding=true;sceneryLowDetail=true;buildingBiome=o.biome??0;box(x,y-.28,z,3.8,.28,3.2,C.stone,C.grass);sceneryLowDetail=false;}
+
+function pixelHero(o){if(!o.hasHero)return;if(o.photoWomanHero){photoWomanHero(o);return;}if(o.photoManHero){photoManHero(o);return;}if(o.laptopHero){laptopHero(o);return;}if(o.kittensHero){kittensHero(o);return;}if(o.medicHero){medicHero(o);return;}if(o.giraffeHero){giraffeHero(o);return;}if(o.archerHero){archerHero(o);return;}if(o.shamanHero){shamanHero(o);return;}if(o.seatedHero){seatedHero(o);return;}if(o.portraitHero){portraitHero(o);return;}softBuilding=false;buildingBiome=0;let start=vertices.length,x=o.x+(o.biome===1?.9:.8),y=o.y+(o.biome===1?1.95:.04),z=o.z-(o.biome===1?1.0:2.2),skin=[.84,.63,.44],hair=[.18,.12,.10],shirt=[[.13,.37,.87],[.73,.19,.24],[.14,.65,.59]][o.heroStyle],pants=[.16,.19,.33],green=[.14,1.,.22];
+// Chunky pixel silhouette, face towards the approaching camera.
+for(let s of [-1,1]){box(x+s*.22,y,z,.31,.88,.39,pants);box(x+s*.22,y,z-.06,.34,.15,.54,[.10,.12,.16]);}box(x,y+.86,z,.86,.90,.48,shirt);box(x,y+1.82,z,.74,.72,.69,skin);box(x,y+2.42,z,.79,.18,.75,hair);box(x,y+2.13,z+.31,.77,.32,.12,hair);for(let s of [-1,1]){box(x+s*.17,y+2.12,z-.354,.14,.12,.026,[.92,.96,1]);box(x+s*.17,y+2.12,z-.372,.065,.09,.024,[.12,.16,.22]);}box(x,y+1.95,z-.36,.23,.055,.025,[.49,.28,.18]);box(x-.56,y+1.03,z,.25,.58,.30,skin);box(x+.57,y+1.16,z-.13,.27,.39,.31,shirt);box(x+.70,y+1.44,z-.19,.28,.26,.30,skin);
+let swordStart=vertices.length;box(x+.75,y+1.48,z-.23,.16,.38,.16,[.28,.19,.12]);box(x+.75,y+1.77,z-.23,.57,.13,.19,[.10,.38,.16]);box(x+.75,y+1.91,z-.23,.29,1.20,.12,[.055,.46,.12]);box(x+.75,y+1.94,z-.303,.18,1.15,.035,green);box(x+.75,y+3.1,z-.23,.15,.22,.11,[.57,1,.27]);for(let k=swordStart;k<vertices.length;k+=12){let dx=vertices[k]-(x+.75),dy=vertices[k+1]-(y+1.60),co=Math.cos(-.28),si=Math.sin(-.28);vertices[k]=x+.75+dx*co-dy*si;vertices[k+1]=y+1.60+dx*si+dy*co;let nx=vertices[k+3],ny=vertices[k+4];vertices[k+3]=nx*co-ny*si;vertices[k+4]=nx*si+ny*co;}
+// Turn slightly towards the road, keeping the sword clear of the tree.
+let yaw=o.x<0?.3:-.3,co=Math.cos(yaw),si=Math.sin(yaw);for(let k=start;k<vertices.length;k+=12){let dx=vertices[k]-x,dz=vertices[k+2]-z,nx=vertices[k+3],nz=vertices[k+5];vertices[k]=x+1.08*(dx*co+dz*si);vertices[k+1]=y+(vertices[k+1]-y)*1.08;vertices[k+2]=z+1.08*(dz*co-dx*si);vertices[k+3]=nx*co+nz*si;vertices[k+5]=nz*co-nx*si;}softBuilding=true;}
+
+function px(p,z){let nodes=p.knots;if(!nodes.length)return p.x;for(let i=1;i<nodes.length;i++)if(z<=nodes[i].z)return lerp(nodes[i-1].x,nodes[i].x,smooth(Math.max(0,(z-nodes[i-1].z)/(nodes[i].z-nodes[i-1].z))));return nodes[nodes.length-1].x;}
+function py(p,z,t){let y=p.y;if(p.ramp)y+=Math.max(0,(z-(p.b-p.ramp.len))/p.ramp.len)*p.ramp.h;if(p.jump&&z>=p.jump.a&&z<=p.jump.b){let f=(z-p.jump.a)/(p.jump.b-p.jump.a);y+=4*f*(1-f)*p.jump.h;}if(p.motion)y+=Math.sin(t*1.6+p.phase)*.22;return y;}
+function sample(z,t){for(let i=0;i<pieces.length;i++){let p=pieces[i];if(z>=p.a&&z<=p.b)return {x:px(p,z),y:py(p,z,t),z,air:!!(p.jump&&z>=p.jump.a&&z<=p.jump.b),piece:p};let n=pieces[i+1];if(n&&z>p.b&&z<n.a){let f=(z-p.b)/(n.a-p.b);return{x:lerp(px(p,p.b),px(n,n.a),smooth(f)),y:lerp(py(p,p.b,t),py(n,n.a,t),f)+4*f*(1-f)*(2.2+(n.a-p.b)*.13),z,air:true,piece:p};}}return {x:pieces[0].x,y:pieces[0].y,z,air:false,piece:pieces[0]};}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),GRAVITY=22,STEP=1/120;
+let recoveries=0,bike,previousBike,accumulator=0,flight=null,landings=0,jumps=0,collisions=0,travel=0,look=null;
+function initializeBike(){let p=sample(journey,clock);bike={x:p.x,y:surfaceY(p.piece,journey,clock),z:journey,v:7.8,vx:0,vy:0,ground:true,yaw:0,pitch:0,roll:0,rollV:0,pitchV:0,susp:0,suspV:0,ax:0,wheel:0,prep:0};previousBike={...bike};accumulator=0;flight=null;look=null;cam=null;landings=jumps=collisions=travel=recoveries=0;impactWaves=[];moodUntil=0;gasFactor=1;burstCount=hopCount=waitSeconds=0;modeSet.clear();minimumSpeed=100;maximumSpeed=0;}
+function surfaceY(p,z,t){let y=p.y;if(p.ramp)y+=clamp((z-(p.b-p.ramp.len))/p.ramp.len,0,1)*p.ramp.h;if(p.motion)y+=Math.sin(t*1.6+p.phase)*.22;return y+gelWave(bike?.x??p.x,z,t);}
+function terrain(z,x,t){return pieces.find(p=>z>=p.a&&z<=p.b&&Math.abs(x-p.x)<p.w/2-.18);}
+function human(t){return Math.sin(t*.89)*.13+Math.sin(t*2.13+.8)*.055+Math.sin(t*.37+1)*.08;}
+function reference(z,t){let s=sample(z,t);return s.x+human(t)*(s.piece.w<4?.45:1);}
+function takeoff(p,n,obstacle){let endZ,endY,T;
+if(obstacle){let h=p.jump.h+.18,vy=Math.sqrt(2*GRAVITY*h);T=2*vy/GRAVITY;endZ=bike.z+bike.v*T;endY=surfaceY(p,endZ,clock+T);T=(vy+Math.sqrt(vy*vy-2*GRAVITY*(endY-bike.y)))/GRAVITY;bike.vy=vy;endZ=bike.z+bike.v*T;}
+else{endZ=n.a+Math.min(2.2,(n.b-n.a)*.3);T=(endZ-bike.z)/Math.max(bike.v,2);endY=surfaceY(n,endZ,clock+T);bike.vy=(endY-bike.y+.5*GRAVITY*T*T)/T;}
+let target=obstacle?px(p,endZ):px(n,endZ);flight={t:0,T,x0:bike.x,x1:target+human(clock+T)*.1,v0:bike.vx,endZ,obstacle};bike.ground=false;jumps++;}
+function spring(key,target,k,d,dt){let vk=key+'V';bike[vk]+=(k*(target-bike[key])-d*bike[vk])*dt;bike[key]+=bike[vk]*dt;}
+let moodUntil=0,gasFactor=1,burstCount=0,hopCount=0,waitSeconds=0,modeSet=new Set(),minimumSpeed=100,maximumSpeed=0;
+function driver(p){modeSet.add(p.mode??7);if(clock>moodUntil){let r=rand();gasFactor=r<.28?.58+rand()*.16:r<.66?.90+rand()*.14:1.28+rand()*.22;moodUntil=clock+2.2+rand()*4.8;if(gasFactor>1.2)burstCount++;}let target=pace*gasFactor;
+if(p.mode===3)target=Math.min(target,10.3);if(p.mode===1||p.mode===4||p.mode===6)target=Math.min(target,12.4);if(p.ceiling)target=Math.min(target,12.4);
+minimumSpeed=Math.min(minimumSpeed,bike.v);maximumSpeed=Math.max(maximumSpeed,bike.v);return target;}
+function stepPhysics(dt){previousBike={...bike};clock+=dt;let q=sample(bike.z,clock).piece,idx=pieces.indexOf(q),n=pieces[idx+1];let targetSpeed=driver(q);
+if(bike.ground){let ahead=reference(bike.z+2.5,clock+.2),behind=reference(bike.z-1,clock-.1),turn=Math.abs(ahead-behind)/3.5;targetSpeed/=1+turn*.42;
+if(q.jump&&!q.didJump&&bike.z<q.jump.a+1&&q.jump.a-bike.z<11)targetSpeed=Math.min(targetSpeed,q.jump.h>2.5?8.2:8.8);
+if(n&&q.b-bike.z<Math.max(12,(bike.v*bike.v-81)/14+5)){let dx=Math.abs(px(n,n.a+2)-px(q,q.b)),rise=surfaceY(n,n.a+1,clock)-surfaceY(q,q.b,clock),dz=n.a+Math.min(2.2,(n.b-n.a)*.3)-(q.b-(q.launchLead??.45)),minT=Math.max(.58,Math.sqrt(6*dx/28),Math.sqrt(2*Math.max(0,rise)/GRAVITY)+.2);targetSpeed=Math.min(targetSpeed,dz/minT);}
+if(q.launchLead)targetSpeed=Math.min(targetSpeed,10);let grade=(surfaceY(q,bike.z+.1,clock)-surfaceY(q,bike.z,clock))/.1;let drive=clamp((targetSpeed-bike.v)*2.4,-9,7.5)-grade*1.7;bike.v=clamp(bike.v+drive*dt,5.5,pace*1.55);
+if(q.jump&&!q.didJump&&bike.z>=(q.jump.obstacleZ!==undefined?q.jump.obstacleZ-bike.v*Math.sqrt(2*GRAVITY*(q.jump.h+.18))/GRAVITY:q.jump.a)+.08*Math.sin(q.phase)&&bike.z<q.jump.b){q.didJump=true;takeoff(q,q,true);}
+else if(n&&bike.z>=q.b-(q.launchLead??.45))takeoff(q,n,false);}
+let ax;if(flight){let t=clamp(flight.t/flight.T,0,1),T=flight.T,x0=flight.x0,x1=flight.x1,v0=flight.v0,ref=(2*t*t*t-3*t*t+1)*x0+(t*t*t-2*t*t+t)*T*v0+(-2*t*t*t+3*t*t)*x1,rv=((6*t*t-6*t)*x0+(3*t*t-4*t+1)*T*v0+(-6*t*t+6*t)*x1)/T,ra=((12*t-6)*x0+(6*t-4)*T*v0+(-12*t+6)*x1)/(T*T);ax=clamp(ra+(ref-bike.x)*30+(rv-bike.vx)*10,-55,55);flight.t+=dt;}
+else{let z=bike.z,v=bike.v,t=clock,h=.08,ref=reference(z,t),rv=(reference(z+h*v,t+h)-reference(z-h*v,t-h))/(2*h),ra=(reference(z+h*v,t+h)-2*ref+reference(z-h*v,t-h))/(h*h);ax=clamp(ra+(ref-bike.x)*42+(rv-bike.vx)*12,-48,48);}
+bike.ax=ax;bike.vx+=ax*dt;bike.x+=bike.vx*dt;let oldY=bike.y;bike.z+=bike.v*dt;travel+=bike.v*dt;bike.wheel+=bike.v*dt/.22;
+let ground=terrain(bike.z,bike.x,clock),floor=ground?surfaceY(ground,bike.z,clock):null;
+if(bike.ground){if(floor!==null&&Math.abs(floor-oldY)<.35){bike.y=floor;bike.vy=(floor-oldY)/dt;let bump=(Math.sin(bike.z*12)*.004+Math.sin(bike.z*7)*.003)*Math.min(1,bike.v/9);bike.suspV+=bump*dt*100;}else{bike.ground=false;}}
+if(!bike.ground){bike.y+=bike.vy*dt-.5*GRAVITY*dt*dt;bike.vy-=GRAVITY*dt;if(floor!==null&&bike.vy<0&&oldY>=floor-.15&&bike.y<=floor){let impact=-bike.vy;bike.y=floor;bike.vy=0;bike.ground=true;flight=null;landings++;adventureLanding(ground);impactWaves.push({x:bike.x,z:bike.z,t:clock,power:Math.min(1.6,impact*.12)});updateImpacts();bike.suspV-=Math.min(impact*.17,2.5);bike.pitchV-=impact*.09;bike.v=Math.max(5.5,bike.v*(1-Math.min(.065,impact*.0035)));}}
+// Contact response: lose speed, deflect, and let the autonomous driver recover.
+for(let o of decor){if(Math.abs(o.z-bike.z)>2.4)continue;let w=o.kind==='crate'?o.w:o.kind==='wall'||o.kind==='gelDrum'?o.w:0,h=o.kind==='crate'?1.62:o.h??0,d=o.kind==='wall'||o.kind==='gate'||o.kind==='gelDrum'?o.d:w;if(o.kind==='barrier'){w=o.w;d=.5;h=1.12;}if(o.kind==='gate'){w=o.w;h=o.h;}let bottom=o.y+(o.kind==='gate'?gateLift(o,clock):0);if(w&&Math.abs(bike.x-o.x)<w/2+.24&&Math.abs(bike.z-o.z)<d/2+.45&&bike.y<bottom+h-.03&&bike.y+2.6>bottom){if(!o.bumped){o.bumped=true;collisions++;bike.v*=.7;bike.suspV-=.5;bike.rollV+=(bike.x<o.x?-1:1)*1.5;}}}
+let jumpDistance=q.jump&&!q.didJump?q.jump.a-bike.z:q.b-bike.z;bike.prep=lerp(bike.prep,bike.ground?clamp(1-jumpDistance/2.5,0,1):0,1-Math.exp(-dt*10));let yaw=Math.atan2(bike.vx,Math.max(3,bike.v));bike.yaw=lerp(bike.yaw,yaw,1-Math.exp(-dt*12));let pitchTarget=bike.ground?Math.atan2(bike.vy,bike.v)+(bike.v-previousBike.v)/dt*.006:clamp(bike.vy*.022,-.28,.32);spring('pitch',pitchTarget,85,16,dt);spring('roll',clamp(-ax*.013,-.27,.27),75,15,dt);spring('susp',0,180,17,dt);bike.susp=clamp(bike.susp,-.13,.14);
+if(bike.y<-18){recoveries++;let safe=pieces.find(p=>p.a>bike.z)||q;bike.x=safe.x;bike.z=safe.a+2;bike.y=surfaceY(safe,bike.z,clock);bike.v=4;bike.vx=bike.vy=0;bike.ground=true;flight=null;previousBike={...bike};}
+journey=bike.z;adventureStep(dt);}
+function visualBike(alpha){let r={...bike};for(let k of ['x','y','z','yaw','pitch','roll','susp','v','wheel','prep'])r[k]=lerp(previousBike[k],bike[k],alpha);return r;}
+
+function wheel(x,y,z,spin){let start=vertices.length;for(let i=0;i<12;i++){let a=i*Math.PI/6,b=(i+1)*Math.PI/6;face([x-.20,y+Math.sin(a)*.23,z+Math.cos(a)*.23],[x+.20,y+Math.sin(a)*.23,z+Math.cos(a)*.23],[x+.20,y+Math.sin(b)*.23,z+Math.cos(b)*.23],[x-.20,y+Math.sin(b)*.23,z+Math.cos(b)*.23],C.dark,[0,Math.sin((a+b)/2),Math.cos((a+b)/2)]);for(let s of [-1,1])face([x+s*.205,y,z],[x+s*.205,y+Math.sin(a)*.23,z+Math.cos(a)*.23],[x+s*.205,y+Math.sin(b)*.23,z+Math.cos(b)*.23],[x+s*.205,y,z],[.16,.19,.20],[s,0,0]);}for(let s of [-1,1]){box(x+s*.211,y-.12,z,.016,.24,.055,[.63,.67,.64]);let a=vertices.length-36*12;for(let k=a;k<vertices.length;k+=12){let dy=vertices[k+1]-y,dz=vertices[k+2]-z;vertices[k+1]=y+dy*Math.cos(spin)+dz*Math.sin(spin);vertices[k+2]=z+dz*Math.cos(spin)-dy*Math.sin(spin);}}}
+function rider(p,t){softBuilding=false;buildingBiome=0;let start=vertices.length,x=p.x,y=p.y,z=p.z,crouch=clamp(-p.susp*1.3+(p.ground?p.prep*.16:.1),0,.23),bodyY=y+p.susp;
+wheel(x,y+.23,z-.61,p.wheel);wheel(x,y+.23,z+.65,p.wheel);box(x,bodyY+.30,z,.68,.18,1.58,C.mint);box(x,bodyY+.50,z-.12,.64,.20,.72,[.23,.33,.31]);box(x,bodyY+.4,z+.62,.45,.95,.25,C.mint);box(x,bodyY+1.37,z+.53,1.03,.1,.12,C.dark);box(x,bodyY+.65,z-.16,.64,.16,.68,[.20,.22,.21]);
+let bodyStart=vertices.length;for(let s of [-1,1]){box(x+s*.23,bodyY+.60,z+.08,.23,.55-crouch,.26,[.20,.27,.39]);box(x+s*.27,bodyY+.52,z+.25,.25,.13,.43,C.dark);}box(x,bodyY+1.10-crouch,z-.06,.82,.72,.47,[.18,.28,.74]);for(let s of [-1,1]){box(x+s*.49,bodyY+1.20-crouch,z+.15,.23,.38,.26,[.18,.28,.74]);box(x+s*.47,bodyY+1.17-crouch,z+.39,.21,.23,.43,[.81,.59,.39]);}box(x,bodyY+1.86-crouch,z+.01,.62,.62,.6,[.81,.59,.39]);box(x,bodyY+2.34-crouch,z-.02,.69,.18,.65,[.25,.17,.11]);box(x,bodyY+1.98-crouch,z-.30,.65,.38,.12,[.25,.17,.11]);
+// Small upper-body corrections while the scooter balances underneath.
+for(let k=bodyStart;k<vertices.length;k+=12){let h=Math.max(0,vertices[k+1]-(bodyY+.6));vertices[k]-=p.roll*h*.18;vertices[k+2]+=Math.sin(t*1.4)*.009*h+crouch*.4*h;}
+box(x,bodyY+.51,z-.91,.24,.13,.06,C.red);
+let yaw=p.yaw,pitch=p.pitch,roll=p.roll,co=Math.cos(yaw),si=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
+function rotate(dx,dy,dz){let yy=dy*cp-dz*sp,zz=dz*cp+dy*sp,xx=dx*cr-yy*sr;yy=dx*sr+yy*cr;return[xx*co+zz*si,yy,zz*co-xx*si];}
+for(let i=start;i<vertices.length;i+=12){let v=rotate(vertices[i]-x,vertices[i+1]-y-.55,vertices[i+2]-z),n=rotate(vertices[i+3],vertices[i+4],vertices[i+5]);vertices[i]=x+v[0];vertices[i+1]=y+.55+v[1];vertices[i+2]=z+v[2];vertices[i+3]=n[0];vertices[i+4]=n[1];vertices[i+5]=n[2];}
+}
+
+function reset(){nextCharacterZ=28+heroRandom()*38;lastCharacterKind=-1;routeBeacons=[];clearMeshCache();pieces=[];decor=[];motions=[];nextZ=lastX=lastY=sectionCount=0;journey=3;for(let k=0;k<6;k++)generate();cam=null;last=0;dirty=true;clock=0;initializeBike();resetAdventure();}
+let cam=null;function rebase(){const delta=900;nextCharacterZ-=delta;meshWorldShift-=delta;journey-=delta;nextZ-=delta;for(let p of pieces){p.a-=delta;p.b-=delta;p.knots.forEach(n=>n.z-=delta);if(p.quiet)p.quiet.forEach(r=>{r[0]-=delta;r[1]-=delta;});if(p.jump){if(p.jump.obstacleZ!==undefined)p.jump.obstacleZ-=delta;p.jump.a-=delta;p.jump.b-=delta;}}decor.forEach(o=>o.z-=delta);motions.forEach(o=>o.z-=delta);impactWaves.forEach(w=>w.z-=delta);if(cam)cam[2]-=delta;if(look)look[2]-=delta;if(bike){bike.z-=delta;previousBike.z-=delta;}if(flight)flight.endZ-=delta;dirty=true;}
+function draw(buffer,count){if(buffer===staticBuffer){drawCachedWorld(false);return;}gl.bindBuffer(gl.ARRAY_BUFFER,buffer);for(let [k,off]of [['p',0],['n',12],['c',24],['uv',36],['mat',44]]){if(loc[k]<0)continue;gl.enableVertexAttribArray(loc[k]);gl.vertexAttribPointer(loc[k],k==='uv'?2:k==='mat'?1:3,gl.FLOAT,false,48,off);}gl.drawArrays(gl.TRIANGLES,0,count);}
+let lastEnvironmentTime=0,dynamicShadowCount=0;const SHADOW_SIZE=1024;
+const depthVS=`attribute vec3 p;attribute float mat;attribute vec2 uv;uniform mat4 lvp;${deformGLSL}void main(){gl_Position=lvp*vec4(deform(p+vec3(0.,0.,meshOffset),mat,uv),1.);}`;
+const depthFS=`precision highp float;void main(){vec4 r=fract(gl_FragCoord.z*vec4(16777216.,65536.,256.,1.));r-=r.xxyz*vec4(0.,.00390625,.00390625,.00390625);gl_FragColor=r;}`;
+const shadowProgram=gl.createProgram();gl.attachShader(shadowProgram,shader(gl.VERTEX_SHADER,depthVS));gl.attachShader(shadowProgram,shader(gl.FRAGMENT_SHADER,depthFS));gl.linkProgram(shadowProgram);if(!gl.getProgramParameter(shadowProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(shadowProgram));const shadowUV=gl.getAttribLocation(shadowProgram,'uv'),shadowMat=gl.getAttribLocation(shadowProgram,'mat'),shadowPos=gl.getAttribLocation(shadowProgram,'p'),shadowVP=gl.getUniformLocation(shadowProgram,'lvp');
+const shadowTexture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,shadowTexture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,SHADOW_SIZE,SHADOW_SIZE,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+const shadowFBO=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,shadowFBO);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,shadowTexture,0);const depthBuffer=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,depthBuffer);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,SHADOW_SIZE,SHADOW_SIZE);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depthBuffer);const shadowOK=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+const lightUniform=gl.getUniformLocation(program,'lightVP'),atlasUniform=gl.getUniformLocation(program,'atlas'),shadowUniform=gl.getUniformLocation(program,'shadowMap'),shadowEnabled=gl.getUniformLocation(program,'shadowEnabled');
+function lightMatrix(p){let focus=[p.x,1,p.z+23],eye=[focus[0]-40,focus[1]+65,focus[2]-30],zz=norm(eye.map((v,i)=>v-focus[i])),xx=norm(cross([0,1,0],zz)),yy=cross(zz,xx),v=[xx[0],yy[0],zz[0],0,xx[1],yy[1],zz[1],0,xx[2],yy[2],zz[2],0,-dot(xx,eye),-dot(yy,eye),-dot(zz,eye),1],w=65,h=100,n=1,f=170;return multiply([2/w,0,0,0,0,2/h,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f-n),1],v);}
+function shadowDraw(buffer,count){if(buffer===staticBuffer){drawCachedWorld(true);return;}gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.enableVertexAttribArray(shadowPos);gl.vertexAttribPointer(shadowPos,3,gl.FLOAT,false,48,0);gl.enableVertexAttribArray(shadowMat);gl.vertexAttribPointer(shadowMat,1,gl.FLOAT,false,48,44);gl.enableVertexAttribArray(shadowUV);gl.vertexAttribPointer(shadowUV,2,gl.FLOAT,false,48,36);gl.drawArrays(gl.TRIANGLES,0,count);}
+const mainMeshOffset=gl.getUniformLocation(program,'meshOffset'),shadowMeshOffset=gl.getUniformLocation(shadowProgram,'meshOffset');
+const gelFocus=gl.getUniformLocation(program,'cameraFocus'),gelPass=gl.getUniformLocation(program,'renderPass');const gelLocations=new Map();function gelUniforms(prog,p){let u=gelLocations.get(prog);if(!u){u={time:gl.getUniformLocation(prog,'gelTime'),rider:gl.getUniformLocation(prog,'riderPos'),ripples:gl.getUniformLocation(prog,'ripples[0]')};gelLocations.set(prog,u);}gl.uniform1f(u.time,clock);gl.uniform3fv(u.rider,[p.x,p.y,p.z]);let data=new Float32Array(16);impactWaves.slice(-4).forEach((w,i)=>{data[i*4]=w.x;data[i*4+1]=w.z;data[i*4+2]=w.t;data[i*4+3]=w.power;});gl.uniform4fv(u.ripples,data);}
+function renderScene(cam,look,p){updateEnvironment(p,lastEnvironmentTime?Math.min(.1,(performance.now()-lastEnvironmentTime)/1000):.016);lastEnvironmentTime=performance.now();let lm=lightMatrix(p);drawingTransparent=false;if(false){gl.uniform1f(mainMeshOffset,0);gl.bindFramebuffer(gl.FRAMEBUFFER,shadowFBO);gl.viewport(0,0,SHADOW_SIZE,SHADOW_SIZE);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(shadowProgram);gl.uniformMatrix4fv(shadowVP,false,lm);gelUniforms(shadowProgram,p);for(let i=0;i<5;i++)gl.disableVertexAttribArray(i);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,2);shadowDraw(staticBuffer,staticCount);shadowDraw(dynamicBuffer,dynamicShadowCount);gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
+gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(...environment.sky,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,atlas);gl.uniform1i(atlasUniform,0);gl.uniform3fv(fogUniform,environment.sky);gl.uniform3fv(sunUniform,environment.sun);gl.uniform3fv(ambientUniform,environment.ambient);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,shadowTexture);gl.uniform1i(shadowUniform,1);gl.uniform1f(shadowEnabled,0);setContactShadow(p);gl.uniformMatrix4fv(loc.vp,false,matrix(cam,look));gl.uniformMatrix4fv(lightUniform,false,lm);gl.uniform3fv(loc.eye,cam);gelUniforms(program,p);gl.uniform3fv(gelFocus,[p.x,p.y+1.2,p.z]);drawingTransparent=false;gl.uniform1f(mainMeshOffset,0);gl.uniform1f(gelPass,0);draw(staticBuffer,staticCount);draw(dynamicBuffer,vertices.length/12);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);drawingTransparent=true;gl.uniform1f(gelPass,1);draw(staticBuffer,staticCount);draw(dynamicBuffer,vertices.length/12);gl.depthMask(true);gl.disable(gl.BLEND);drawingTransparent=false;}
+
+let measuredFrames=0,measuredSince=0;function frame(now){updateCountdown(now);measuredFrames++;if(now-measuredSince>1000){canvas.dataset.fps=String(Math.round(measuredFrames*1000/(now-measuredSince)));measuredFrames=0;measuredSince=now;}let dt=last?Math.min((now-last)/1000,.1)*PLAYBACK_RATE:0;last=now;if(!paused){accumulator+=dt;while(accumulator>=STEP){stepPhysics(STEP);accumulator-=STEP;while(nextZ<journey+250)generate();if(pieces[0].b<journey-45){pieces=pieces.filter(p=>p.b>=journey-45);decor=decor.filter(o=>o.z>=journey-60);motions=motions.filter(o=>o.z>=journey-40);dirty=true;}if(journey>1000)rebase();}}if(dirty)rebuild();let p=visualBike(accumulator/STEP),ahead=sample(p.z+5,clock),desired=[p.x*.85+ahead.x*.15,lerp(surfaceY(sample(p.z,clock).piece,p.z,clock),p.y,.55)+4.8+p.v*.012,p.z-8.8];let tunnel=sample(p.z-7,clock).piece;if(tunnel.ceiling)desired[1]=Math.min(desired[1],tunnel.ceiling-.55);if(!cam){cam=desired;look=[p.x,p.y+1.2,p.z+8];}let blend=1-Math.exp(-dt*4.8);cam[0]=lerp(cam[0],desired[0],blend);cam[1]=lerp(cam[1],desired[1],blend);cam[2]=desired[2];let aim=[p.x*.75+ahead.x*.25,p.y+1.25,p.z+8];look[0]=lerp(look[0],aim[0],1-Math.exp(-dt*6));look[1]=lerp(look[1],aim[1],1-Math.exp(-dt*5));look[2]=aim[2];cameraFov=lerp(cameraFov,.88+p.v*.0035,1-Math.exp(-dt*2));let dpr=Math.min(devicePixelRatio,1.5),w=Math.floor(innerWidth*dpr),h=Math.floor(innerHeight*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}vertices=[];
+for(let o of motions){let h=1.5+Math.sin(clock*2+o.phase)*1.3;box(o.x,o.y,o.z,1.8,Math.max(.15,h+1),1.8,C.stone);box(o.x,o.y+h+1,o.z,2.3,.3,2.3,C.wood);}
+// Deck of the gently floating platform tracks its rider exactly.
+dynamicCourse(clock);gelMovingObjects(clock);biomeParticles(p,clock);dynamicShadowCount=vertices.length/12;rider(p,clock);gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);uploadMovingMesh();renderScene(cam,look,p);updateAdventureHud(now);if(now>hideAt)document.body.classList.remove('show');requestAnimationFrame(frame);}
+let uiLocked=false;function reveal(force=false){if(uiLocked&&force!==true)return;document.body.classList.add('show');hideAt=performance.now()+3200;}function togglePause(){paused=!paused;$('pause').textContent=paused?'Продолжить':'Пауза';reveal();}function full(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{});}
+$('goals').onclick=()=>document.body.classList.toggle('hide-goals');window.addEventListener('keydown',e=>{if(e.code==='KeyG')document.body.classList.toggle('hide-goals');});$('pause').onclick=togglePause;$('new').onclick=()=>{reset();reveal();};$('full').onclick=full;$('biome').onchange=e=>{fixedBiome=Number(e.target.value);environment={sky:[...worlds[fixedBiome<0?0:fixedBiome].sky],sun:[...worlds[fixedBiome<0?0:fixedBiome].sun],ambient:[...worlds[fixedBiome<0?0:fixedBiome].ambient]};reset();reveal();};$('speed').onchange=e=>pace=Number(e.target.value);$('hide').onclick=()=>{uiLocked=true;document.activeElement?.blur();hideAt=0;document.body.classList.remove('show');};window.addEventListener('pointermove',reveal);window.addEventListener('pointerdown',reveal);window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();togglePause();}if(e.code==='KeyF')full();if(e.code==='KeyN')reset();if(e.code==='KeyH'){uiLocked=!uiLocked;if(uiLocked){document.activeElement?.blur();hideAt=0;document.body.classList.remove('show');}else reveal(true);}});document.addEventListener('visibilitychange',()=>last=0);
+reset();reveal();requestAnimationFrame(frame);
+})();
+</script></body></html>
